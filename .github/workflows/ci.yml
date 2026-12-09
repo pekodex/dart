@@ -1,0 +1,33 @@
+name: Dart CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dart
+        uses: actions/checkout@v4
+        with:
+          path: dart
+
+      - name: Checkout spec (golden conformance suite)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/spec
+          path: spec
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+
+      - name: Install dependencies, analyze, and test
+        working-directory: dart
+        env:
+          PEKODEX_SPEC_DIR: ../spec
+        run: |
+          dart pub get
+          dart analyze
+          dart test --exclude-tags live

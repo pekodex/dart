@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "id": "mangadex",
+  "name": "MangaDex",
+  "baseUrl": "https://api.mangadex.org",
+  "contentWarning": "MIXED",
+  "defaults": {
+    "coverQuality": ".512.jpg",
+    "contentRatings": ["safe", "suggestive", "erotica"]
+  },
+  "http": {
+    "headers": {
+      "Accept": "application/json",
+      "User-Agent": "KiwiManga-Peko/0.1"
+    },
+    "rateLimitPerSecond": 3,
+    "timeoutSeconds": 20
+  },
+  "imageHeaders": [
+    {
+      "hostSuffixes": ["mangadex.org", "mangadex.network"],
+      "headers": {
+        "Referer": "https://mangadex.org/"
+      }
+    }
+  ],
+  "webUrls": {
+    "manga": "https://mangadex.org/title/{{manga.id | default(manga.url)}}",
+    "chapter": "https://mangadex.org/chapter/{{chapter.url}}"
+  },
+  "langMap": {
+    "pt-BR": ["pt-br"],
+    "pt": ["pt"],
+    "en": ["en"],
+    "es": ["es"],
+    "es-419": ["es-la"],
+    "ja": ["ja"],
+    "ko": ["ko"],
+    "zh-Hans": ["zh"],
+    "zh-Hant": ["zh-hk"],
+    "fr": ["fr"],
+    "de": ["de"],
+    "it": ["it"],
+    "ru": ["ru"],
+    "id": ["id"],
+    "vi": ["vi"],
+    "th": ["th"],
+    "tr": ["tr"],
+    "pl": ["pl"],
+    "uk": ["uk"],
+    "ar": ["ar"]
+  },
+  "filters": [
+    {
+      "id": "status",
+      "label": "Publication Status",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Ongoing", "value": "ongoing" },
+        { "label": "Completed", "value": "completed" },
+        { "label": "Hiatus", "value": "hiatus" },
+        { "label": "Cancelled", "value": "cancelled" }
+      ]
+    },
+    {
+      "id": "publicationDemographic",
+      "label": "Demographic",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Shounen", "value": "shounen" },
+        { "label": "Shoujo", "value": "shoujo" },
+        { "label": "Seinen", "value": "seinen" },
+        { "label": "Josei", "value": "josei" }
+      ]
+    }
+  ],
+  "operations": {
+    "popular": {
+      "delegateTo": "search",
+      "overrideVars": {
+        "orderFollowedCount": "desc"
+      }
+    },
+    "latest": {
+      "delegateTo": "search",
+      "overrideVars": {
+        "orderLatestUploaded": "desc"
+      }
+    },
+    "search": {
+      "method": "GET",
+      "path": "/manga",
+      "query": {
+        "limit": "20",
+        "offset": "{{(page - 1) * 20}}",
+        "includes[]": ["cover_art"],
+        "hasAvailableChapters": "true",
+        "availableTranslatedLanguage[]": "{{siteLang}}",
+        "contentRating[]": "{{prefs.contentRatings}}",
+        "title": "{{query | trim | omitIfBlank}}",
+        "status[]": "{{filters.status | omitIfBlank}}",
+        "publicationDemographic[]": "{{filters.publicationDemographic | omitIfBlank}}",
+        "order[followedCount]": "{{orderFollowedCount | omitIfBlank}}",
+        "order[latestUploadedChapter]": "{{orderLatestUploaded | omitIfBlank}}"
+      },
+      "responseType": "json",
+      "items": "$.data[*]",
+      "hasNextPage": "$.offset + $.limit < $.total",
+      "map": {
+        "url": "$.id",
+        "id": "$.id",
+        "memo.id": "$.id",
+        "title": {
+          "coalesce": [
+            "$.attributes.title.en",
+            "$.attributes.title['pt-br']",
+            "$.attributes.title['ja-ro']",
+            { "path": "$.attributes.title[*]", "transforms": [{ "op": "first" }] }
+          ]
+        },
+        "thumbnailUrl": {
+          "template": "{{notEmpty($.relationships[?(@.type=='cover_art')].attributes.fileName | first) ? 'https://uploads.mangadex.org/covers/' + $.id + '/' + ($.relationships[?(@.type=='cover_art')].attributes.fileName | first) + prefs.coverQuality : ''}}"
+        }
+      }
+    },
+    "details": {
+      "method": "GET",
+      "path": "/manga/{{manga.memo.id | default(manga.url)}}",
+      "query": {
+        "includes[]": ["cover_art", "author", "artist"]
+      },
+      "responseType": "json",
+      "root": "$.data",
+      "map": {
+        "url": "$.id",
+        "id": "$.id",
+        "memo.id": "$.id",
+        "title": {
+          "coalesce": [
+            "$.attributes.title.en",
+            "$.attributes.title['pt-br']",
+            "$.attributes.title['ja-ro']",
+            { "path": "$.attributes.title[*]", "transforms": [{ "op": "first" }] }
+          ]
+        },
+        "synopsis": {
+          "coalesce": [
+            "$.attributes.description['pt-br']",
+            "$.attributes.description.en",
+            { "path": "$.attributes.description[*]", "transforms": [{ "op": "first" }] }
+          ]
+        },
+        "authors": "$.relationships[?(@.type=='author')].attributes.name",
+        "artists": "$.relationships[?(@.type=='artist')].attributes.name",
+        "genres": "$.attributes.tags[*].attributes.name.en",
+        "thumbnailUrl": {
+          "template": "{{notEmpty($.relationships[?(@.type=='cover_art')].attributes.fileName | first) ? 'https://uploads.mangadex.org/covers/' + $.id + '/' + ($.relationships[?(@.type=='cover_art')].attributes.fileName | first) + prefs.coverQuality : ''}}"
+        },
+        "status": {
+          "path": "$.attributes.status",
+          "mapValues": {
+            "ongoing": "ONGOING",
+            "completed": "COMPLETED",
+            "hiatus": "ON_HIATUS",
+            "cancelled": "CANCELLED"
+          },
+          "default": "UNKNOWN"
+        }
+      }
+    },
+    "chapters": {
+      "method": "GET",
+      "path": "/manga/{{manga.memo.id | default(manga.url)}}/feed",
+      "query": {
+        "limit": "500",
+        "offset": "{{offset}}",
+        "includes[]": ["scanlation_group"],
+        "translatedLanguage[]": "{{siteLang}}",
+        "contentRating[]": "{{prefs.contentRatings}}",
+        "order[volume]": "desc",
+        "order[chapter]": "desc",
+        "includeFuturePublishAt": "0",
+        "includeEmptyPages": "0"
+      },
+      "responseType": "json",
+      "items": "$.data[*]",
+      "filter": "$.attributes.pages > 0",
+      "pagination": {
+        "enabled": true,
+        "startPage": 1,
+        "pageSize": 500,
+        "maxPages": 20,
+        "hasNextPage": "$.offset + $.limit < $.total"
+      },
+      "map": {
+        "url": "$.id",
+        "id": "$.id",
+        "chapterNumber": "$.attributes.chapter",
+        "volume": "$.attributes.volume",
+        "language": "$.attributes.translatedLanguage",
+        "scanlator": {
+          "path": "$.relationships[?(@.type=='scanlation_group')].attributes.name",
+          "transforms": [{ "op": "join", "sep": " & " }]
+        },
+        "dateUpload": {
+          "path": "$.attributes.publishAt",
+          "transforms": [{ "op": "parseDate", "tz": "UTC" }]
+        },
+        "name": {
+          "template": "{{notEmpty($.attributes.volume) ? 'Vol. ' + $.attributes.volume + ' ' : ''}}{{notEmpty($.attributes.chapter) ? 'Ch. ' + $.attributes.chapter : 'Oneshot'}}{{notEmpty($.attributes.title) ? ' - ' + trim($.attributes.title) : ''}}"
+        }
+      }
+    },
+    "pages": {
+      "method": "GET",
+      "path": "/at-home/server/{{chapter.url}}",
+      "responseType": "json",
+      "items": "$.chapter.data[*]",
+      "map": {
+        "imageUrl": {
+          "template": "{{doc.baseUrl}}/data/{{doc.chapter.hash}}/{{$}}"
+        }
+      }
+    }
+  }
+}

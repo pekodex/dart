@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "id": "preset-mangathemesia",
+  "name": "MangaThemesia Preset",
+  "baseUrl": "https://example.com",
+  "http": {
+    "rateLimitPerSecond": 3,
+    "timeoutSeconds": 20
+  },
+  "webUrls": {
+    "manga": "{{baseUrl}}{{manga.url}}",
+    "chapter": "{{baseUrl}}{{chapter.url}}"
+  },
+  "operations": {
+    "popular": {
+      "method": "GET",
+      "path": "/manga/",
+      "query": {
+        "page": "{{page}}",
+        "order": "popular"
+      },
+      "responseType": "html",
+      "items": "div.listupd div.bs div.bsx",
+      "hasNextSelector": "a.r, a.next.page-numbers",
+      "map": {
+        "url": {
+          "selector": "a@href",
+          "transforms": [{ "op": "stripBaseUrl" }]
+        },
+        "title": "div.tt || a@title",
+        "thumbnailUrl": {
+          "selector": "img@data-src || img@src",
+          "transforms": [{ "op": "urlResolve" }]
+        }
+      }
+    },
+    "latest": {
+      "method": "GET",
+      "path": "/manga/",
+      "query": {
+        "page": "{{page}}",
+        "order": "update"
+      },
+      "responseType": "html",
+      "items": "div.listupd div.bs div.bsx",
+      "hasNextSelector": "a.r, a.next.page-numbers",
+      "map": {
+        "url": {
+          "selector": "a@href",
+          "transforms": [{ "op": "stripBaseUrl" }]
+        },
+        "title": "div.tt || a@title",
+        "thumbnailUrl": {
+          "selector": "img@data-src || img@src",
+          "transforms": [{ "op": "urlResolve" }]
+        }
+      }
+    },
+    "search": {
+      "method": "GET",
+      "path": "/page/{{page}}/",
+      "query": {
+        "s": "{{query | trim}}"
+      },
+      "responseType": "html",
+      "items": "div.listupd div.bs div.bsx",
+      "hasNextSelector": "a.r, a.next.page-numbers",
+      "map": {
+        "url": {
+          "selector": "a@href",
+          "transforms": [{ "op": "stripBaseUrl" }]
+        },
+        "title": "div.tt || a@title",
+        "thumbnailUrl": {
+          "selector": "img@data-src || img@src",
+          "transforms": [{ "op": "urlResolve" }]
+        }
+      }
+    },
+    "details": {
+      "method": "GET",
+      "path": "{{manga.url}}",
+      "responseType": "html",
+      "map": {
+        "title": "h1.entry-title",
+        "thumbnailUrl": {
+          "selector": "div.thumb img@data-src || div.thumb img@src",
+          "transforms": [{ "op": "urlResolve" }]
+        },
+        "genres": {
+          "selector": "span.mgen a",
+          "all": true
+        },
+        "synopsis": {
+          "selector": "div.entry-content[itemprop='description'] p || div.entry-content p",
+          "all": true,
+          "transforms": [{ "op": "join", "sep": "\n\n" }]
+        },
+        "status": {
+          "selector": "div.tsinfo div.imptdt i",
+          "mapValues": {
+            "ongoing": "ONGOING",
+            "completed": "COMPLETED",
+            "hiatus": "ON_HIATUS",
+            "dropped": "CANCELLED"
+          },
+          "default": "UNKNOWN"
+        }
+      }
+    },
+    "chapters": {
+      "method": "GET",
+      "path": "{{manga.url}}",
+      "responseType": "html",
+      "items": "div#chapterlist li",
+      "map": {
+        "url": {
+          "selector": "a@href",
+          "transforms": [{ "op": "stripBaseUrl" }]
+        },
+        "name": "span.chapternum || a",
+        "chapterNumber": {
+          "selector": "@data-num || span.chapternum",
+          "transforms": [{ "op": "parseNumber" }]
+        },
+        "dateUpload": {
+          "selector": "span.chapterdate",
+          "transforms": [{ "op": "parseDate" }]
+        }
+      }
+    },
+    "pages": {
+      "method": "GET",
+      "path": "{{chapter.url}}",
+      "responseType": "html",
+      "items": "div#readerarea img",
+      "map": {
+        "imageUrl": {
+          "selector": "@data-src || @src",
+          "transforms": [{ "op": "trim" }, { "op": "urlResolve" }]
+        }
+      }
+    }
+  }
+}

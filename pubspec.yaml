@@ -1,0 +1,19 @@
+name: pekodex
+description: Declarative, JSON-driven manga scraping engine and source specifications for the Kiwi Mangá ecosystem.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+executables:
+  peko:
+
+dependencies:
+  collection: ^1.19.0
+  html: ^0.15.4
+  http: ^1.2.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.8

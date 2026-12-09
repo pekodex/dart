@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "id": "mangaball",
+  "name": "Manga Ball",
+  "baseUrl": "https://mangaball.net",
+  "mirrors": ["https://mangaball.com"],
+  "contentWarning": "MIXED",
+  "defaults": {
+    "hideNsfw": false
+  },
+  "http": {
+    "headers": {
+      "X-Requested-With": "XMLHttpRequest",
+      "Accept": "application/json, text/plain, */*",
+      "Referer": "https://mangaball.net/"
+    },
+    "strictJsonContentType": true,
+    "rateLimitPerSecond": 4,
+    "timeoutSeconds": 20
+  },
+  "imageHeaders": [
+    {
+      "hostSuffixes": ["mangaball.net", "mangaball.com", "poke-black-and-white.net", "red-and-blue.net"],
+      "headers": {
+        "Referer": "https://mangaball.net/"
+      }
+    }
+  ],
+  "webUrls": {
+    "manga": "{{baseUrl}}/title-detail/{{manga.memo.id | default(manga.url)}}",
+    "chapter": "{{baseUrl}}/chapter-detail/{{chapter.url}}"
+  },
+  "langMap": {
+    "ar": ["ar"],
+    "bg": ["bg"],
+    "bn": ["bn"],
+    "ca": ["ca", "ca-ad", "ca-es", "ca-fr", "ca-it", "ca-pt"],
+    "cs": ["cs"],
+    "da": ["da"],
+    "de": ["de"],
+    "el": ["el"],
+    "en": ["en"],
+    "es": ["es", "es-ar", "es-mx", "es-es", "es-la", "es-419"],
+    "fa": ["fa"],
+    "fi": ["fi"],
+    "fr": ["fr"],
+    "he": ["he"],
+    "hi": ["hi"],
+    "hu": ["hu"],
+    "id": ["id"],
+    "is": ["ib", "ib-is", "is"],
+    "it": ["it", "it-it"],
+    "ja": ["ja", "jp"],
+    "kn": ["kn", "kn-in", "kn-my", "kn-sg", "kn-tw"],
+    "ko": ["ko", "kr"],
+    "ml": ["ml", "ml-in", "ml-my", "ml-sg", "ml-tw"],
+    "ms": ["ms"],
+    "ne": ["ne"],
+    "nl": ["nl", "nl-be"],
+    "no": ["no"],
+    "pl": ["pl"],
+    "pt-BR": ["pt-br", "pt-pt"],
+    "ro": ["ro"],
+    "ru": ["ru"],
+    "sk": ["sk"],
+    "sl": ["sl"],
+    "sq": ["sq"],
+    "sr": ["sr", "sr-cyrl"],
+    "sv": ["sv"],
+    "ta": ["ta"],
+    "th": ["th", "th-hk", "th-kh", "th-la", "th-my", "th-sg"],
+    "tr": ["tr"],
+    "uk": ["uk"],
+    "vi": ["vi"],
+    "zh": ["zh", "zh-cn", "zh-hk", "zh-mo", "zh-sg", "zh-tw", "cn"]
+  },
+  "filters": [
+    {
+      "id": "sort",
+      "label": "Sort By",
+      "type": "sort",
+      "default": "",
+      "defaultAscending": false,
+      "options": [
+        { "label": "Relevance", "value": "" },
+        { "label": "Latest Updated", "value": "lastupdate" },
+        { "label": "Most Viewed", "value": "views" },
+        { "label": "Top Rated", "value": "rating" },
+        { "label": "Recently Added", "value": "created_at" },
+        { "label": "Title", "value": "name" }
+      ]
+    },
+    {
+      "id": "onlyTranslated",
+      "label": "Only titles with chapters in this language",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "id": "type",
+      "label": "Type",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Manga", "value": "manga" },
+        { "label": "Manhwa", "value": "manhwa" },
+        { "label": "Manhua", "value": "manhua" },
+        { "label": "Comics", "value": "comics" }
+      ]
+    },
+    {
+      "id": "originalLanguage",
+      "label": "Original Language",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Japanese", "value": "ja" },
+        { "label": "Korean", "value": "ko" },
+        { "label": "Chinese", "value": "cn" },
+        { "label": "English", "value": "en" },
+        { "label": "Portuguese (BR)", "value": "pt-br" },
+        { "label": "Spanish", "value": "es" },
+        { "label": "French", "value": "fr" }
+      ]
+    },
+    {
+      "id": "publicationDemographic",
+      "label": "Magazine Demographic",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Shounen", "value": "shounen" },
+        { "label": "Shoujo", "value": "shoujo" },
+        { "label": "Seinen", "value": "seinen" },
+        { "label": "Josei", "value": "josei" }
+      ]
+    },
+    {
+      "id": "status",
+      "label": "Publication Status",
+      "type": "select",
+      "default": "",
+      "options": [
+        { "label": "All", "value": "" },
+        { "label": "Ongoing", "value": "ongoing" },
+        { "label": "Completed", "value": "completed" },
+        { "label": "Hiatus", "value": "hiatus" },
+        { "label": "Cancelled", "value": "cancelled" }
+      ]
+    },
+    {
+      "id": "tagMode",
+      "label": "Tag Mode",
+      "type": "select",
+      "default": "AND",
+      "options": [
+        { "label": "AND", "value": "AND" },
+        { "label": "OR", "value": "OR" }
+      ]
+    },
+    {
+      "id": "genre",
+      "label": "Genre",
+      "type": "tristate_group",
+      "options": [
+        { "label": "Action", "value": "685146c5f3ed681c80f257e3" },
+        { "label": "Adventure", "value": "685146c5f3ed681c80f257e6" },
+        { "label": "Comedy", "value": "685146c5f3ed681c80f257e5" },
+        { "label": "Drama", "value": "685148cf15e8b86aae68e4dd" },
+        { "label": "Fantasy", "value": "685146c5f3ed681c80f257ea" },
+        { "label": "Horror", "value": "685148da15e8b86aae68e520" },
+        { "label": "Isekai", "value": "685146c5f3ed681c80f257e9" },
+        { "label": "Mystery", "value": "685148d215e8b86aae68e4f4" },
+        { "label": "Psychological", "value": "685148d715e8b86aae68e507" },
+        { "label": "Romance", "value": "685148cf15e8b86aae68e4db" },
+        { "label": "Sci-Fi", "value": "685148cf15e8b86aae68e4da" },
+        { "label": "Slice of Life", "value": "685148d015e8b86aae68e4e3" },
+        { "label": "Sports", "value": "685148f515e8b86aae68e588" },
+        { "label": "Thriller", "value": "685148d915e8b86aae68e51e" }
+      ]
+    }
+  ],
+  "operations": {
+    "popular": {
+      "delegateTo": "search",
+      "overrideVars": {
+        "sortBy": "views",
+        "sortOrder": "desc"
+      }
+    },
+    "latest": {
+      "delegateTo": "search",
+      "overrideVars": {
+        "sortBy": "lastupdate",
+        "sortOrder": "desc"
+      }
+    },
+    "search": {
+      "method": "GET",
+      "path": "/api/v1/title/search-advanced",
+      "query": {
+        "page": "{{page}}",
+        "limit": "24",
+        "sort_by": "{{sortBy | defaultIfBlank(query, 'lastupdate')}}",
+        "sort_order": "{{notEmpty(sortBy) || empty(query) ? (sortOrder | default('desc')) : omit}}",
+        "tag_mode": "{{filters.tagMode | default('AND')}}",
+        "adult_mode": "{{prefs.hideNsfw ? 'no_18' : 'all'}}",
+        "keyword": "{{query | trim | omitIfBlank}}",
+        "chapterLanguage": "{{filters.onlyTranslated != false ? join(siteLang, ',') : omit}}",
+        "type": "{{filters.type | omitIfBlank}}",
+        "originalLanguage": "{{filters.originalLanguage | omitIfBlank}}",
+        "publicationDemographic": "{{filters.publicationDemographic | omitIfBlank}}",
+        "status": "{{filters.status | omitIfBlank}}",
+        "included_tags": "{{join(filters.includedTags, ',') | omitIfBlank}}",
+        "excluded_tags": "{{join(filters.excludedTags, ',') | omitIfBlank}}"
+      },
+      "responseType": "json",
+      "items": "$.data[*]",
+      "hasNextPage": "$.pagination.page < $.pagination.total_pages",
+      "map": {
+        "url": "$.slug",
+        "id": "$.id",
+        "title": "$.name",
+        "memo.id": "$.id",
+        "thumbnailUrl": {
+          "coalesce": [
+            {
+              "path": "$.image.cover.path",
+              "transforms": [
+                { "op": "trim" },
+                { "op": "replace", "from": "\\", "to": "/" },
+                {
+                  "op": "prefixIfNotStartsWith",
+                  "prefix": "https://bulbasaur.poke-black-and-white.net/covers/",
+                  "check": "http"
+                }
+              ]
+            },
+            "$.image.file",
+            "$.image.cdn_mangadex",
+            "$.image.cdn_mangaupdate",
+            "$.image.cdn_mangaupdates"
+          ]
+        }
+      }
+    },
+    "details": {
+      "method": "GET",
+      "path": "/api/v1/title/detail/{{manga.memo.id | default(manga.url)}}",
+      "responseType": "json",
+      "root": "$.data",
+      "map": {
+        "url": "$.slug",
+        "id": "$.id",
+        "memo.id": "$.id",
+        "title": "$.name",
+        "authors": "$.author[*].name",
+        "genres": "$.tags[*].name",
+        "altTitles": "$.alternateName[*]",
+        "rating": "$.ratings.rating_average",
+        "ratingCount": "$.ratings.total_rating",
+        "synopsis": {
+          "path": "$.description[*]",
+          "transforms": [{ "op": "join", "sep": "\n\n" }]
+        },
+        "thumbnailUrl": {
+          "coalesce": [
+            {
+              "path": "$.image.cover.path",
+              "transforms": [
+                { "op": "trim" },
+                { "op": "replace", "from": "\\", "to": "/" },
+                {
+                  "op": "prefixIfNotStartsWith",
+                  "prefix": "https://bulbasaur.poke-black-and-white.net/covers/",
+                  "check": "http"
+                }
+              ]
+            },
+            "$.image.file",
+            "$.image.cdn_mangadex",
+            "$.image.cdn_mangaupdate",
+            "$.image.cdn_mangaupdates"
+          ]
+        },
+        "status": {
+          "path": "$.status",
+          "mapValues": {
+            "ongoing": "ONGOING",
+            "completed": "COMPLETED",
+            "hiatus": "ON_HIATUS",
+            "cancelled": "CANCELLED"
+          },
+          "default": "UNKNOWN"
+        }
+      }
+    },
+    "chapters": {
+      "ensure": [
+        { "ifMissing": "manga.memo.id", "run": "details" }
+      ],
+      "method": "POST",
+      "path": "/api/v1/chapter/chapter-listing-by-title-id",
+      "bodyType": "json",
+      "body": {
+        "title_id": "{{manga.memo.id}}"
+      },
+      "responseType": "json",
+      "items": "$.data[*]",
+      "filter": "$.lang in siteLang",
+      "map": {
+        "url": "$.id",
+        "id": "$.id",
+        "chapterNumber": "$.number",
+        "volume": "$.volume",
+        "language": "$.lang",
+        "scanlator": "$.group.name",
+        "dateUpload": {
+          "path": "$.created_at",
+          "transforms": [{ "op": "parseDate", "tz": "UTC" }]
+        },
+        "name": {
+          "template": "{{volume > 0 ? 'Vol. ' + stripZero(volume) + ' ' : ''}}{{contains(trim(name), stripZero(number)) ? trim(name) : trim('Ch. ' + stripZero(number) + ' ' + trim(name))}}"
+        }
+      }
+    },
+    "pages": {
+      "method": "GET",
+      "path": "/api/v1/chapter-detail",
+      "query": {
+        "chapter_id": "{{chapter.url}}"
+      },
+      "responseType": "json",
+      "items": "$.data.chapter.pages[*]",
+      "map": {
+        "imageUrl": "$"
+      },
+      "afterFireAndForget": {
+        "method": "POST",
+        "path": "/api/v1/views/update",
+        "bodyType": "json",
+        "body": {
+          "object_id": "{{chapter.url}}",
+          "object_type": "chapter"
+        }
+      }
+    }
+  }
+}
