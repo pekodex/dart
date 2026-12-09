@@ -126,7 +126,9 @@ final class PekodexLiveTester {
       // 1. Listing (popular -> latest fallback)
       final listOp = source.manifest.operations.containsKey('popular')
           ? 'popular'
-          : (source.manifest.operations.containsKey('latest') ? 'latest' : null);
+          : (source.manifest.operations.containsKey('latest')
+                ? 'latest'
+                : null);
 
       if (listOp != null) {
         final sw = Stopwatch()..start();
@@ -142,7 +144,8 @@ final class PekodexLiveTester {
               step: listOp,
               ok: ok,
               elapsedMs: sw.elapsedMilliseconds,
-              summary: '${page.items.length} item(s), hasNextPage=${page.hasNextPage}',
+              summary:
+                  '${page.items.length} item(s), hasNextPage=${page.hasNextPage}',
               error: ok ? null : 'Listing returned 0 items.',
               details: {
                 'count': page.items.length,
@@ -169,7 +172,10 @@ final class PekodexLiveTester {
       if (sampleManga != null) {
         final sw = Stopwatch()..start();
         try {
-          final detailed = await source.details(sampleManga, language: language);
+          final detailed = await source.details(
+            sampleManga,
+            language: language,
+          );
           sw.stop();
           sampleManga = detailed;
           final ok = detailed.title.trim().isNotEmpty;
@@ -207,7 +213,10 @@ final class PekodexLiveTester {
       if (sampleManga != null) {
         final sw = Stopwatch()..start();
         try {
-          final chapters = await source.chapters(sampleManga, language: language);
+          final chapters = await source.chapters(
+            sampleManga,
+            language: language,
+          );
           sw.stop();
           final ok = chapters.isNotEmpty;
           if (ok) sampleChapter = chapters.first;

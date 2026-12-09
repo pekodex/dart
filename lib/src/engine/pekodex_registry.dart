@@ -19,7 +19,9 @@ class PekodexRegistry {
   void registerPresetJson(String presetRef, String rawJson) {
     final decoded = jsonDecode(rawJson);
     if (decoded is! Map<String, dynamic>) {
-      throw PekodexManifestException('Preset "$presetRef" must be a JSON object.');
+      throw PekodexManifestException(
+        'Preset "$presetRef" must be a JSON object.',
+      );
     }
     _presets[presetRef] = decoded;
     if (presetRef.endsWith('.json')) {
@@ -77,7 +79,9 @@ class PekodexRegistry {
 
     final dir = Directory(sourcesDir);
     if (!dir.existsSync()) {
-      throw PekodexManifestException('Sources directory not found: $sourcesDir');
+      throw PekodexManifestException(
+        'Sources directory not found: $sourcesDir',
+      );
     }
     for (final entity in dir.listSync().whereType<File>()) {
       if (!entity.path.endsWith('.json')) continue;
@@ -90,7 +94,10 @@ class PekodexRegistry {
   PekodexSource require(String sourceId) {
     final source = _sources[sourceId];
     if (source == null) {
-      throw PekodexManifestException('Source not registered: "$sourceId".', sourceId: sourceId);
+      throw PekodexManifestException(
+        'Source not registered: "$sourceId".',
+        sourceId: sourceId,
+      );
     }
     return source;
   }

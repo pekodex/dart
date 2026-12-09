@@ -12,7 +12,10 @@ enum MangaStatus {
       'ONGOING' || 'PUBLISHING' || 'RELEASING' => MangaStatus.ongoing,
       'COMPLETED' || 'FINISHED' || 'COMPLETE' => MangaStatus.completed,
       'ON_HIATUS' || 'HIATUS' || 'PAUSED' => MangaStatus.onHiatus,
-      'CANCELLED' || 'CANCELED' || 'DISCONTINUED' || 'DROPPED' => MangaStatus.cancelled,
+      'CANCELLED' ||
+      'CANCELED' ||
+      'DISCONTINUED' ||
+      'DROPPED' => MangaStatus.cancelled,
       _ => MangaStatus.unknown,
     };
   }

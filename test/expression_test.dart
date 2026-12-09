@@ -15,10 +15,10 @@ void main() {
       expect(PekodexJsonPath.evaluate(sample, r'$.pagination.page'), 1);
       expect(PekodexJsonPath.evaluate(sample, r'$.data[0].name'), 'One Piece');
       expect(PekodexJsonPath.evaluate(sample, r'$.data[-1].name'), 'Berserk');
-      expect(
-        PekodexJsonPath.evaluate(sample, r'$.data[*].name'),
-        ['One Piece', 'Berserk'],
-      );
+      expect(PekodexJsonPath.evaluate(sample, r'$.data[*].name'), [
+        'One Piece',
+        'Berserk',
+      ]);
     });
   });
 
@@ -32,7 +32,10 @@ void main() {
       };
 
       expect(
-        PekodexTemplateEngine.render("{{sortBy | defaultIfBlank(query, 'lastupdate')}}", ctx),
+        PekodexTemplateEngine.render(
+          "{{sortBy | defaultIfBlank(query, 'lastupdate')}}",
+          ctx,
+        ),
         'lastupdate',
       );
       expect(
@@ -40,7 +43,10 @@ void main() {
         same(PekodexOmit.value),
       );
       expect(
-        PekodexTemplateEngine.render("{{prefs.hideNsfw ? 'no_18' : 'all'}}", ctx),
+        PekodexTemplateEngine.render(
+          "{{prefs.hideNsfw ? 'no_18' : 'all'}}",
+          ctx,
+        ),
         'no_18',
       );
       expect(
@@ -59,7 +65,11 @@ void main() {
       };
 
       expect(
-        PekodexTemplateEngine.evalBool(r'$.pagination.page < $.pagination.total_pages', ctx, root: root),
+        PekodexTemplateEngine.evalBool(
+          r'$.pagination.page < $.pagination.total_pages',
+          ctx,
+          root: root,
+        ),
         isTrue,
       );
       expect(
@@ -108,10 +118,19 @@ void main() {
         </div>
       ''');
 
-      expect(PekodexHtmlExtractor.extractValue(doc, 'div.card a@href'), '/manga/solo-leveling');
-      expect(PekodexHtmlExtractor.extractValue(doc, 'div.card a'), 'Solo Leveling');
       expect(
-        PekodexHtmlExtractor.extractValue(doc, 'img@data-lazy-src || img@data-src || img@src'),
+        PekodexHtmlExtractor.extractValue(doc, 'div.card a@href'),
+        '/manga/solo-leveling',
+      );
+      expect(
+        PekodexHtmlExtractor.extractValue(doc, 'div.card a'),
+        'Solo Leveling',
+      );
+      expect(
+        PekodexHtmlExtractor.extractValue(
+          doc,
+          'img@data-lazy-src || img@data-src || img@src',
+        ),
         'https://cdn.example.test/cover.jpg',
       );
     });

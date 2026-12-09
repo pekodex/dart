@@ -34,13 +34,19 @@ final class PekodexTransforms {
       case 'regexReplace':
         final pattern = step['pattern']?.toString() ?? '';
         final to = step['to']?.toString() ?? '';
-        final re = RegExp(pattern, caseSensitive: step['caseSensitive'] != false);
+        final re = RegExp(
+          pattern,
+          caseSensitive: step['caseSensitive'] != false,
+        );
         return _mapStringOrList(value, (s) => s.replaceAll(re, to));
 
       case 'regexExtract':
         final pattern = step['pattern']?.toString() ?? '';
         final group = (step['group'] as num?)?.toInt() ?? 1;
-        final re = RegExp(pattern, caseSensitive: step['caseSensitive'] != false);
+        final re = RegExp(
+          pattern,
+          caseSensitive: step['caseSensitive'] != false,
+        );
         return _mapStringOrList(value, (s) {
           final m = re.firstMatch(s);
           if (m == null) return '';
@@ -92,7 +98,9 @@ final class PekodexTransforms {
 
       case 'removeEmpty':
         if (value is List) {
-          return value.where((e) => e != null && e.toString().trim().isNotEmpty).toList();
+          return value
+              .where((e) => e != null && e.toString().trim().isNotEmpty)
+              .toList();
         }
         if (value is String && value.trim().isEmpty) return null;
         return value;
@@ -124,10 +132,7 @@ final class PekodexTransforms {
         return match == null ? null : double.tryParse(match.group(0)!);
 
       case 'parseDate':
-        return parseDate(
-          value,
-          tz: step['tz']?.toString() ?? 'UTC',
-        );
+        return parseDate(value, tz: step['tz']?.toString() ?? 'UTC');
 
       case 'mapValues':
         final rawMap = step['values'] ?? step['map'];
@@ -185,7 +190,9 @@ final class PekodexTransforms {
   static Object? _mapStringOrList(Object? value, String Function(String) fn) {
     if (value == null) return null;
     if (value is List) {
-      return value.map((e) => e == null ? '' : fn(e.toString())).toList(growable: false);
+      return value
+          .map((e) => e == null ? '' : fn(e.toString()))
+          .toList(growable: false);
     }
     return fn(value.toString());
   }
@@ -208,7 +215,8 @@ final class PekodexTransforms {
 
     // Direct ISO-8601 (append Z for ISO_LOCAL_DATE_TIME when tz == UTC)
     final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(str);
-    final candidate = (!hasZone && tz.toUpperCase() == 'UTC' && str.contains('T'))
+    final candidate =
+        (!hasZone && tz.toUpperCase() == 'UTC' && str.contains('T'))
         ? '${str}Z'
         : str;
     final iso = DateTime.tryParse(candidate);

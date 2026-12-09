@@ -23,7 +23,9 @@ final class PekodexJsonPath {
     final trimmed = path.trim();
     if (trimmed.isEmpty || trimmed == r'$') return root;
 
-    final normalized = trimmed.startsWith(r'$') ? trimmed.substring(1) : '.$trimmed';
+    final normalized = trimmed.startsWith(r'$')
+        ? trimmed.substring(1)
+        : '.$trimmed';
     final segments = <_PathSegment>[];
 
     for (final match in _tokenPattern.allMatches(normalized)) {
@@ -58,7 +60,9 @@ final class PekodexJsonPath {
     }
 
     if (segments.isEmpty) return null;
-    final hasWildcard = segments.any((s) => s is _WildcardSegment || s is _FilterSegment);
+    final hasWildcard = segments.any(
+      (s) => s is _WildcardSegment || s is _FilterSegment,
+    );
     var current = <Object?>[root];
 
     for (final segment in segments) {

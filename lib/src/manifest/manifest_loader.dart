@@ -20,10 +20,15 @@ final class PekodexManifestLoader {
     try {
       decoded = jsonDecode(rawJson);
     } on FormatException catch (e) {
-      throw PekodexManifestException('Invalid JSON manifest: ${e.message}', cause: e);
+      throw PekodexManifestException(
+        'Invalid JSON manifest: ${e.message}',
+        cause: e,
+      );
     }
     if (decoded is! Map<String, dynamic>) {
-      throw const PekodexManifestException('Root of manifest JSON must be an object.');
+      throw const PekodexManifestException(
+        'Root of manifest JSON must be an object.',
+      );
     }
     return parseMap(decoded, resolvePreset: resolvePreset);
   }
@@ -39,10 +44,7 @@ final class PekodexManifestLoader {
 
   /// Loads a manifest from a local file, automatically resolving relative `"extends"` paths
   /// against the file's directory or [presetsDirectory].
-  static SourceManifest loadFile(
-    String filePath, {
-    String? presetsDirectory,
-  }) {
+  static SourceManifest loadFile(String filePath, {String? presetsDirectory}) {
     final file = File(filePath);
     if (!file.existsSync()) {
       throw PekodexManifestException('Manifest file not found: $filePath');
@@ -63,7 +65,8 @@ final class PekodexManifestLoader {
       '$relativeDir/$ref',
       if (!ref.endsWith('.json')) '$relativeDir/$ref.json',
       if (presetsDirectory != null) '$presetsDirectory/$ref',
-      if (presetsDirectory != null && !ref.endsWith('.json')) '$presetsDirectory/$ref.json',
+      if (presetsDirectory != null && !ref.endsWith('.json'))
+        '$presetsDirectory/$ref.json',
     ];
     for (final path in candidates) {
       final f = File(path);
@@ -85,7 +88,9 @@ final class PekodexManifestLoader {
       return child;
     }
     if (!visited.add(parentRef)) {
-      throw PekodexManifestException('Circular "extends" reference detected: $parentRef');
+      throw PekodexManifestException(
+        'Circular "extends" reference detected: $parentRef',
+      );
     }
     if (resolvePreset == null) {
       throw PekodexManifestException(
@@ -95,7 +100,9 @@ final class PekodexManifestLoader {
 
     final baseRaw = resolvePreset(parentRef);
     if (baseRaw == null) {
-      throw PekodexManifestException('Referenced preset not found: "$parentRef".');
+      throw PekodexManifestException(
+        'Referenced preset not found: "$parentRef".',
+      );
     }
 
     final resolvedBase = _resolveInheritance(baseRaw, resolvePreset, visited);

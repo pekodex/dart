@@ -9,6 +9,8 @@ import 'package:pekodex/src/expression/transforms.dart';
 import 'package:pekodex/src/http/pekodex_http_client.dart';
 import 'package:pekodex/src/http/rate_limiter.dart';
 import 'package:pekodex/src/manifest/source_manifest.dart';
+import 'package:pekodex/src/models/content_rating.dart';
+import 'package:pekodex/src/models/manga_demographic.dart';
 import 'package:pekodex/src/models/manga_status.dart';
 import 'package:pekodex/src/models/pekodex_chapter.dart';
 import 'package:pekodex/src/models/pekodex_filter.dart';
@@ -27,7 +29,9 @@ class PekodexSource {
            DefaultPekodexHttpClient(
              timeout: Duration(seconds: manifest.http.timeoutSeconds),
              rateLimiter: manifest.http.rateLimitPerSecond > 0
-                 ? PekodexRateLimiter(requestsPerSecond: manifest.http.rateLimitPerSecond)
+                 ? PekodexRateLimiter(
+                     requestsPerSecond: manifest.http.rateLimitPerSecond,
+                   )
                  : null,
            ),
        _ownsHttpClient = httpClient == null;
@@ -103,7 +107,9 @@ class PekodexSource {
     final response = await _executeRequest(op, ctx);
     final extracted = _extractSingleObject(op, response.body, ctx);
     if (extracted == null) {
-      throw PekodexExtractionException('Details extraction returned empty result for "${manga.url}".');
+      throw PekodexExtractionException(
+        'Details extraction returned empty result for "${manga.url}".',
+      );
     }
 
     return _buildManga(extracted, language: lang, fallback: manga);
@@ -149,7 +155,10 @@ class PekodexSource {
         preferences: preferences,
         extra: {'manga': resolvedManga.toContextMap()},
       );
-      final existing = PekodexTemplateEngine.lookupPath(checkCtx, step.ifMissing);
+      final existing = PekodexTemplateEngine.lookupPath(
+        checkCtx,
+        step.ifMissing,
+      );
       final missing =
           existing == null || (existing is String && existing.trim().isEmpty);
       if (missing && step.run == 'details') {
@@ -167,7 +176,9 @@ class PekodexSource {
         .toSet();
 
     final pag = op.pagination;
-    final maxPages = (pag != null && pag.enabled) ? pag.maxPages.clamp(1, 200) : 1;
+    final maxPages = (pag != null && pag.enabled)
+        ? pag.maxPages.clamp(1, 200)
+        : 1;
     var page = pag?.startPage ?? 1;
     String? nextUrl;
 
@@ -201,7 +212,9 @@ class PekodexSource {
         if (!seenUrls.add(chapter.url)) continue;
         if (normalizedBlacklist.isNotEmpty &&
             chapter.scanlator != null &&
-            normalizedBlacklist.contains(chapter.scanlator!.trim().toLowerCase())) {
+            normalizedBlacklist.contains(
+              chapter.scanlator!.trim().toLowerCase(),
+            )) {
           continue;
         }
         result.add(chapter);
@@ -444,7 +457,8 @@ class PekodexSource {
     String targetUrl,
     Map<String, Object?> ctx,
   ) async {
-    final fullUrl = targetUrl.startsWith('http://') || targetUrl.startsWith('https://')
+    final fullUrl =
+        targetUrl.startsWith('http://') || targetUrl.startsWith('https://')
         ? targetUrl
         : '${manifest.baseUrl}${targetUrl.startsWith('/') ? '' : '/'}$targetUrl';
     return _sendOperationRequest(op, Uri.parse(fullUrl), ctx);
@@ -458,7 +472,8 @@ class PekodexSource {
     final headers = <String, String>{
       ...manifest.http.headers,
       for (final entry in op.headers.entries)
-        entry.key: PekodexTemplateEngine.render(entry.value, ctx)?.toString() ?? '',
+        entry.key:
+            PekodexTemplateEngine.render(entry.value, ctx)?.toString() ?? '',
     };
     final renderedBody = _renderBody(op.body, ctx);
 
@@ -470,6 +485,7 @@ class PekodexSource {
         body: renderedBody,
         bodyType: _parseBodyType(op.bodyType, renderedBody),
         strictJsonContentType: manifest.http.strictJsonContentType,
+        preferHttp1: manifest.http.preferHttp1,
       ),
     );
   }
@@ -491,7 +507,10 @@ class PekodexSource {
     }
     if (pag.nextUrlPath != null && pag.nextUrlPath!.isNotEmpty) {
       final decoded = _decodeJson(responseBody);
-      final raw = PekodexJsonPath.evaluate(decoded, pag.nextUrlPath!)?.toString().trim();
+      final raw = PekodexJsonPath.evaluate(
+        decoded,
+        pag.nextUrlPath!,
+      )?.toString().trim();
       if (raw == null || raw.isEmpty) return '';
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
         return raw;
@@ -532,7 +551,8 @@ class PekodexSource {
       final headers = <String, String>{
         ...manifest.http.headers,
         for (final entry in spec.headers.entries)
-          entry.key: PekodexTemplateEngine.render(entry.value, ctx)?.toString() ?? '',
+          entry.key:
+              PekodexTemplateEngine.render(entry.value, ctx)?.toString() ?? '',
       };
       final renderedBody = _renderBody(spec.body, ctx);
       await _httpClient.send(
@@ -543,6 +563,7 @@ class PekodexSource {
           body: renderedBody,
           bodyType: _parseBodyType(spec.bodyType, renderedBody),
           strictJsonContentType: manifest.http.strictJsonContentType,
+          preferHttp1: manifest.http.preferHttp1,
         ),
       );
     } on Object {
@@ -556,8 +577,11 @@ class PekodexSource {
     Map<String, Object?> ctx,
   ) {
     final renderedPath =
-        PekodexTemplateEngine.render(pathTemplate, ctx)?.toString() ?? pathTemplate;
-    final fullUrl = renderedPath.startsWith('http://') || renderedPath.startsWith('https://')
+        PekodexTemplateEngine.render(pathTemplate, ctx)?.toString() ??
+        pathTemplate;
+    final fullUrl =
+        renderedPath.startsWith('http://') ||
+            renderedPath.startsWith('https://')
         ? renderedPath
         : '${manifest.baseUrl}${renderedPath.startsWith('/') ? '' : '/'}$renderedPath';
 
@@ -573,7 +597,9 @@ class PekodexSource {
           final v = PekodexTemplateEngine.render(item.toString(), ctx);
           if (v == null || v is PekodexOmit) continue;
           if (v is List) {
-            renderedList.addAll(v.map((e) => e.toString()).where((s) => s.isNotEmpty));
+            renderedList.addAll(
+              v.map((e) => e.toString()).where((s) => s.isNotEmpty),
+            );
           } else {
             final s = v.toString();
             if (s.isNotEmpty) renderedList.add(s);
@@ -584,14 +610,19 @@ class PekodexSource {
         final value = PekodexTemplateEngine.render(rawSpec.toString(), ctx);
         if (value == null || value is PekodexOmit) continue;
         if (value is List) {
-          final list = value.map((e) => e.toString()).where((s) => s.isNotEmpty).toList();
+          final list = value
+              .map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList();
           if (list.isNotEmpty) queryParams[entry.key] = list;
         } else {
           queryParams[entry.key] = value.toString();
         }
       }
     }
-    return baseUri.replace(queryParameters: queryParams.isEmpty ? null : queryParams);
+    return baseUri.replace(
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
   }
 
   Object? _renderBody(Object? body, Map<String, Object?> ctx) {
@@ -642,7 +673,10 @@ class PekodexSource {
       for (final el in elements) {
         final mapped = _mapHtmlNode(el, op.map, ctx);
         if (op.filter != null &&
-            !PekodexTemplateEngine.evalBool(op.filter!, {...ctx, ...mapped}, root: mapped)) {
+            !PekodexTemplateEngine.evalBool(op.filter!, {
+              ...ctx,
+              ...mapped,
+            }, root: mapped)) {
           continue;
         }
         out.add(mapped);
@@ -653,8 +687,15 @@ class PekodexSource {
     // JSON response
     final decoded = _decodeJson(responseBody);
     final listCtx = <String, Object?>{...ctx, 'doc': decoded};
-    final items = op.items != null
-        ? PekodexJsonPath.evaluateList(decoded, op.items!)
+    final itemsExpr = op.items != null && op.items!.contains('{{')
+        ? PekodexTemplateEngine.render(
+            op.items!,
+            listCtx,
+            root: decoded,
+          )?.toString().trim()
+        : op.items;
+    final items = (itemsExpr != null && itemsExpr.isNotEmpty)
+        ? PekodexJsonPath.evaluateList(decoded, itemsExpr)
         : (decoded is List ? decoded : <Object?>[decoded]);
 
     final out = <Map<String, Object?>>[];
@@ -680,7 +721,8 @@ class PekodexSource {
     if (op.responseType == 'html') {
       final doc = PekodexHtmlExtractor.parseDocument(responseBody);
       final Object target = (op.root != null && op.root!.isNotEmpty)
-          ? (PekodexHtmlExtractor.selectElements(doc, op.root!).firstOrNull ?? doc)
+          ? (PekodexHtmlExtractor.selectElements(doc, op.root!).firstOrNull ??
+                doc)
           : doc;
       return _mapHtmlNode(target, op.map, ctx);
     }
@@ -810,18 +852,18 @@ class PekodexSource {
       final steps = (spec['transforms'] as List)
           .whereType<Map<String, dynamic>>()
           .toList(growable: false);
-      current = PekodexTransforms.applyAll(current, steps, baseUrl: manifest.baseUrl);
-    }
-    if (spec['mapValues'] is Map) {
-      current = PekodexTransforms.apply(
+      current = PekodexTransforms.applyAll(
         current,
-        {
-          'op': 'mapValues',
-          'values': spec['mapValues'],
-          if (spec.containsKey('default')) 'default': spec['default'],
-        },
+        steps,
         baseUrl: manifest.baseUrl,
       );
+    }
+    if (spec['mapValues'] is Map) {
+      current = PekodexTransforms.apply(current, {
+        'op': 'mapValues',
+        'values': spec['mapValues'],
+        if (spec.containsKey('default')) 'default': spec['default'],
+      }, baseUrl: manifest.baseUrl);
     }
     if (current == null && spec.containsKey('default')) {
       return spec['default'];
@@ -844,7 +886,11 @@ class PekodexSource {
 
     if (op.hasNextPage != null && op.hasNextPage!.isNotEmpty) {
       final decoded = _decodeJson(responseBody);
-      return PekodexTemplateEngine.evalBool(op.hasNextPage!, ctx, root: decoded);
+      return PekodexTemplateEngine.evalBool(
+        op.hasNextPage!,
+        ctx,
+        root: decoded,
+      );
     }
     return false;
   }
@@ -874,10 +920,15 @@ class PekodexSource {
     }
 
     final url = _nonEmptyString(fields['url']) ?? fallback?.url ?? '';
-    final id = _nonEmptyString(fields['id']) ?? _nonEmptyString(memo['id']) ?? fallback?.id;
+    final id =
+        _nonEmptyString(fields['id']) ??
+        _nonEmptyString(memo['id']) ??
+        fallback?.id;
     final title = _nonEmptyString(fields['title']) ?? fallback?.title ?? '';
-    final thumbnail = _nonEmptyString(fields['thumbnailUrl']) ?? fallback?.thumbnailUrl;
-    final synopsis = _nonEmptyString(fields['synopsis']) ??
+    final thumbnail =
+        _nonEmptyString(fields['thumbnailUrl']) ?? fallback?.thumbnailUrl;
+    final synopsis =
+        _nonEmptyString(fields['synopsis']) ??
         _nonEmptyString(fields['description']) ??
         fallback?.synopsis;
 
@@ -889,6 +940,20 @@ class PekodexSource {
     final status = statusRaw != null
         ? MangaStatus.fromNormalized(statusRaw)
         : (fallback?.status ?? MangaStatus.unknown);
+    final contentRating =
+        ContentRating.fromNormalized(
+          _nonEmptyString(fields['contentRating']),
+        ) ??
+        fallback?.contentRating;
+    final demographic =
+        MangaDemographic.fromNormalized(
+          _nonEmptyString(fields['demographic']),
+        ) ??
+        fallback?.demographic;
+    final originalLanguage =
+        _nonEmptyString(fields['originalLanguage']) ??
+        fallback?.originalLanguage;
+    final availableLanguages = _stringList(fields['availableLanguages']);
 
     final rating = _toDouble(fields['rating']) ?? fallback?.rating;
     final ratingCount = _toInt(fields['ratingCount']) ?? fallback?.ratingCount;
@@ -904,8 +969,16 @@ class PekodexSource {
       authors: authors.isNotEmpty ? authors : (fallback?.authors ?? const []),
       artists: artists.isNotEmpty ? artists : (fallback?.artists ?? const []),
       genres: genres.isNotEmpty ? genres : (fallback?.genres ?? const []),
-      altTitles: altTitles.isNotEmpty ? altTitles : (fallback?.altTitles ?? const []),
+      altTitles: altTitles.isNotEmpty
+          ? altTitles
+          : (fallback?.altTitles ?? const []),
       status: status,
+      contentRating: contentRating,
+      demographic: demographic,
+      originalLanguage: originalLanguage,
+      availableLanguages: availableLanguages.isNotEmpty
+          ? availableLanguages
+          : (fallback?.availableLanguages ?? const []),
       rating: rating,
       ratingCount: ratingCount,
       memo: memo,
@@ -915,7 +988,10 @@ class PekodexSource {
     return webUrl != null ? draft.copyWith(sourceUrl: webUrl) : draft;
   }
 
-  PekodexChapter? _buildChapter(Map<String, Object?> fields, {required String language}) {
+  PekodexChapter? _buildChapter(
+    Map<String, Object?> fields, {
+    required String language,
+  }) {
     final url = _nonEmptyString(fields['url']);
     final name = _nonEmptyString(fields['name']);
     if (url == null || name == null) return null;
@@ -966,7 +1042,10 @@ class PekodexSource {
     try {
       return jsonDecode(body);
     } on FormatException catch (e) {
-      throw PekodexExtractionException('Expected JSON response but failed to decode: ${e.message}', cause: e);
+      throw PekodexExtractionException(
+        'Expected JSON response but failed to decode: ${e.message}',
+        cause: e,
+      );
     }
   }
 

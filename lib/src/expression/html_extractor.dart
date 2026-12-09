@@ -70,7 +70,9 @@ final class PekodexHtmlExtractor {
     final parsed = _parseExpression(expression);
     final Element? target;
     if (parsed.selector.isEmpty) {
-      target = node is Element ? node : (node is Document ? node.documentElement : null);
+      target = node is Element
+          ? node
+          : (node is Document ? node.documentElement : null);
     } else {
       target = _querySelector(node, parsed.selector);
     }
@@ -78,12 +80,18 @@ final class PekodexHtmlExtractor {
     return _readFromElement(target, parsed.mode, parsed.attribute);
   }
 
-  static String? _readFromElement(Element element, _ReadMode mode, String? attribute) {
+  static String? _readFromElement(
+    Element element,
+    _ReadMode mode,
+    String? attribute,
+  ) {
     return switch (mode) {
       _ReadMode.text => element.text,
-      _ReadMode.ownText => element.nodes.whereType<Text>().map((t) => t.text).join(' '),
+      _ReadMode.ownText =>
+        element.nodes.whereType<Text>().map((t) => t.text).join(' '),
       _ReadMode.html => element.innerHtml,
-      _ReadMode.attribute => attribute == null ? null : element.attributes[attribute],
+      _ReadMode.attribute =>
+        attribute == null ? null : element.attributes[attribute],
     };
   }
 
@@ -118,13 +126,25 @@ final class PekodexHtmlExtractor {
   static _ParsedHtmlExpr _parseExpression(String raw) {
     final expr = raw.trim();
     if (expr.endsWith('::ownText')) {
-      return _ParsedHtmlExpr(expr.substring(0, expr.length - 9).trim(), _ReadMode.ownText, null);
+      return _ParsedHtmlExpr(
+        expr.substring(0, expr.length - 9).trim(),
+        _ReadMode.ownText,
+        null,
+      );
     }
     if (expr.endsWith('::text')) {
-      return _ParsedHtmlExpr(expr.substring(0, expr.length - 6).trim(), _ReadMode.text, null);
+      return _ParsedHtmlExpr(
+        expr.substring(0, expr.length - 6).trim(),
+        _ReadMode.text,
+        null,
+      );
     }
     if (expr.endsWith('::html')) {
-      return _ParsedHtmlExpr(expr.substring(0, expr.length - 6).trim(), _ReadMode.html, null);
+      return _ParsedHtmlExpr(
+        expr.substring(0, expr.length - 6).trim(),
+        _ReadMode.html,
+        null,
+      );
     }
 
     // Check trailing `@attr` outside attribute brackets `[...]`

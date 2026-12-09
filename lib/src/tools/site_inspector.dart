@@ -82,7 +82,8 @@ final class PekodexSiteInspector {
           method: 'GET',
           uri: uri,
           headers: {
-            'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+            'Accept':
+                'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
             'User-Agent':
                 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
                 '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -119,7 +120,8 @@ final class PekodexSiteInspector {
     required Map<String, String> headers,
     required String body,
   }) {
-    final contentType = headers['content-type'] ?? headers['Content-Type'] ?? '';
+    final contentType =
+        headers['content-type'] ?? headers['Content-Type'] ?? '';
     final lower = body.toLowerCase();
 
     final wafProvider = _detectWaf(statusCode, headers, lower);
@@ -180,7 +182,9 @@ final class PekodexSiteInspector {
     if (lowerBody.contains('cf-browser-verification') ||
         lowerBody.contains('just a moment...') ||
         lowerBody.contains('challenge-platform') ||
-        (statusCode == 403 && server.contains('cloudflare') && lowerBody.contains('cloudflare'))) {
+        (statusCode == 403 &&
+            server.contains('cloudflare') &&
+            lowerBody.contains('cloudflare'))) {
       return 'cloudflare';
     }
     if (lowerBody.contains('ddos-guard') || server.contains('ddos-guard')) {
@@ -198,11 +202,15 @@ final class PekodexSiteInspector {
     };
 
     // Madara signals
-    if (lowerBody.contains('wp-manga')) scores['madara']!.add('wp-manga marker');
-    if (doc.querySelector('div.page-item-detail, div.c-tabs-item__content') != null) {
+    if (lowerBody.contains('wp-manga')) {
+      scores['madara']!.add('wp-manga marker');
+    }
+    if (doc.querySelector('div.page-item-detail, div.c-tabs-item__content') !=
+        null) {
       scores['madara']!.add('madara card selector');
     }
-    if (lowerBody.contains('madara-core') || lowerBody.contains('themes/madara')) {
+    if (lowerBody.contains('madara-core') ||
+        lowerBody.contains('themes/madara')) {
       scores['madara']!.add('madara theme asset');
     }
     if (doc.querySelector('li.wp-manga-chapter') != null) {
@@ -221,7 +229,8 @@ final class PekodexSiteInspector {
     }
 
     // ZeistManga (Blogger) signals
-    if (lowerBody.contains('feeds/posts/default') && lowerBody.contains('blogger')) {
+    if (lowerBody.contains('feeds/posts/default') &&
+        lowerBody.contains('blogger')) {
       scores['zeistmanga']!.add('blogger feeds/posts/default');
     }
     if (lowerBody.contains('zeistmanga')) {
@@ -229,7 +238,8 @@ final class PekodexSiteInspector {
     }
 
     // Keyoapp signals
-    if (lowerBody.contains('cdn.keyoapp.com') || lowerBody.contains('keyoapp')) {
+    if (lowerBody.contains('cdn.keyoapp.com') ||
+        lowerBody.contains('keyoapp')) {
       scores['keyoapp']!.add('keyoapp marker');
     }
 
@@ -306,9 +316,7 @@ final class PekodexSiteInspector {
       buckets.putIfAbsent(key, () => []).add(el);
     }
 
-    final ranked = buckets.entries
-        .where((e) => e.value.length >= 3)
-        .toList()
+    final ranked = buckets.entries.where((e) => e.value.length >= 3).toList()
       ..sort((a, b) => b.value.length.compareTo(a.value.length));
 
     final result = <Map<String, Object?>>[];
@@ -327,7 +335,9 @@ final class PekodexSiteInspector {
     return result;
   }
 
-  static List<Map<String, Object?>> _findPaginationCandidates(dom.Document doc) {
+  static List<Map<String, Object?>> _findPaginationCandidates(
+    dom.Document doc,
+  ) {
     const selectors = [
       'a.nextpostslink',
       'a.next',

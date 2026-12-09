@@ -186,8 +186,12 @@ int _runGenerate(List<String> args) {
       ),
     );
 
-    stdout.writeln('Scanned ${report.totalScanned} extension(s) from $healthPath');
-    stdout.writeln('Generated ${report.totalGenerated} manifest(s) in $outDir:');
+    stdout.writeln(
+      'Scanned ${report.totalScanned} extension(s) from $healthPath',
+    );
+    stdout.writeln(
+      'Generated ${report.totalGenerated} manifest(s) in $outDir:',
+    );
     for (final entry in report.generatedByTheme.entries) {
       stdout.writeln('  - ${entry.key}: ${entry.value}');
     }
@@ -303,7 +307,9 @@ Future<int> _runTestLive(List<String> args) async {
   }
 
   if (manifestPath == null || manifestPath.isEmpty) {
-    stderr.writeln('Usage: peko test-live <manifest.json> [--lang pt-BR] [--json]');
+    stderr.writeln(
+      'Usage: peko test-live <manifest.json> [--lang pt-BR] [--json]',
+    );
     return 64;
   }
 
@@ -326,11 +332,15 @@ Future<int> _runTestLive(List<String> args) async {
   if (asJson) {
     stdout.writeln(_prettyJson.convert(report.toJson()));
   } else {
-    stdout.writeln('${report.sourceName} (${report.sourceId}) — ${report.baseUrl}');
+    stdout.writeln(
+      '${report.sourceName} (${report.sourceId}) — ${report.baseUrl}',
+    );
     for (final step in report.steps) {
       final tag = step.ok ? 'PASS' : 'FAIL';
       final msg = step.ok ? (step.summary ?? '') : (step.error ?? '');
-      stdout.writeln('  [$tag] ${step.step.padRight(10)} (${step.elapsedMs}ms) $msg');
+      stdout.writeln(
+        '  [$tag] ${step.step.padRight(10)} (${step.elapsedMs}ms) $msg',
+      );
     }
     stdout.writeln('Result: ${report.passed ? "PASSED" : "FAILED"}');
   }

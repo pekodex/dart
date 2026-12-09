@@ -43,7 +43,9 @@ final class PekodexMultisrcGenerator {
   static MultisrcGenerateReport generate(MultisrcGenerateOptions options) {
     final healthFile = File(options.healthFilePath);
     if (!healthFile.existsSync()) {
-      throw ArgumentError('Health inventory not found: ${options.healthFilePath}');
+      throw ArgumentError(
+        'Health inventory not found: ${options.healthFilePath}',
+      );
     }
 
     final decoded = jsonDecode(healthFile.readAsStringSync());
@@ -51,7 +53,8 @@ final class PekodexMultisrcGenerator {
       throw const FormatException('Invalid sources-health.json format.');
     }
 
-    final extensions = (decoded['extensions'] as List).whereType<Map<String, dynamic>>();
+    final extensions = (decoded['extensions'] as List)
+        .whereType<Map<String, dynamic>>();
     final allowedStatuses = <String>{
       'up',
       if (options.includeProtected) 'up_protected',
@@ -70,7 +73,9 @@ final class PekodexMultisrcGenerator {
       final status = ext['status']?.toString().trim().toLowerCase() ?? '';
       if (!allowedStatuses.contains(status)) continue;
 
-      final contentWarning = _mapContentWarning(ext['contentWarning']?.toString());
+      final contentWarning = _mapContentWarning(
+        ext['contentWarning']?.toString(),
+      );
       if (!options.includeNsfw && contentWarning == 'NSFW') continue;
 
       final liveUrls = _extractLiveUrls(ext['urls'], allowedStatuses);
@@ -156,7 +161,10 @@ final class PekodexMultisrcGenerator {
     return const ['en'];
   }
 
-  static List<String> _extractLiveUrls(Object? raw, Set<String> allowedStatuses) {
+  static List<String> _extractLiveUrls(
+    Object? raw,
+    Set<String> allowedStatuses,
+  ) {
     if (raw is! List) return const [];
     final preferred = <String>[];
     final secondary = <String>[];
@@ -185,7 +193,9 @@ final class PekodexMultisrcGenerator {
     if (raw == null) return null;
     final trimmed = raw.trim().replaceFirst(RegExp(r'/+$'), '');
     final uri = Uri.tryParse(trimmed);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
       return null;
     }
     return trimmed;

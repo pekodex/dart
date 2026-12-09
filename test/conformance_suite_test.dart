@@ -21,14 +21,18 @@ class _FixtureMockHttpClient implements PekodexHttpClient {
 
       final urlContainsAll = mock['urlContainsAll'];
       if (urlContainsAll is List) {
-        final allMatch = urlContainsAll.every((s) => fullUrl.contains(s.toString()));
+        final allMatch = urlContainsAll.every(
+          (s) => fullUrl.contains(s.toString()),
+        );
         if (!allMatch) continue;
       }
 
       final rawBody = mock['body'];
       final body = rawBody is String ? rawBody : jsonEncode(rawBody);
       final headers = <String, String>{
-        'content-type': rawBody is String ? 'text/html; charset=utf-8' : 'application/json',
+        'content-type': rawBody is String
+            ? 'text/html; charset=utf-8'
+            : 'application/json',
         if (mock['headers'] is Map)
           for (final e in (mock['headers'] as Map).entries)
             e.key.toString(): e.value.toString(),
@@ -51,12 +55,13 @@ class _FixtureMockHttpClient implements PekodexHttpClient {
 void main() {
   final specRoot = Platform.environment['PEKODEX_SPEC_DIR'] ?? '../spec';
   final conformanceDir = Directory('$specRoot/v1/conformance');
-  final fixtures = conformanceDir
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.json'))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final fixtures =
+      conformanceDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
 
   group('Golden Conformance Suite (spec/v1/conformance)', () {
     test('discovers at least 3 golden fixtures', () {
@@ -64,15 +69,17 @@ void main() {
     });
 
     for (final fixtureFile in fixtures) {
-      final fixture = jsonDecode(fixtureFile.readAsStringSync()) as Map<String, dynamic>;
+      final fixture =
+          jsonDecode(fixtureFile.readAsStringSync()) as Map<String, dynamic>;
       final title = fixture['name']?.toString() ?? fixtureFile.path;
 
       test(title, () async {
         final presets = <String, Map<String, dynamic>>{};
         if (fixture['presets'] is Map) {
           for (final entry in (fixture['presets'] as Map).entries) {
-            final presetJson =
-                File('${conformanceDir.path}/${entry.value}').readAsStringSync();
+            final presetJson = File(
+              '${conformanceDir.path}/${entry.value}',
+            ).readAsStringSync();
             presets[entry.key.toString()] =
                 jsonDecode(presetJson) as Map<String, dynamic>;
           }
@@ -101,7 +108,8 @@ void main() {
         for (final call in calls) {
           final op = call['operation'].toString();
           final input = (call['input'] as Map<String, dynamic>?) ?? const {};
-          final expected = (call['expect'] as Map<String, dynamic>?) ?? const {};
+          final expected =
+              (call['expect'] as Map<String, dynamic>?) ?? const {};
 
           switch (op) {
             case 'popular':
@@ -140,7 +148,13 @@ void main() {
                 expect(manga.title, expected['title']);
               }
               if (expected.containsKey('status')) {
-                expect(manga.status.name.toUpperCase(), expected['status'].toString().replaceAll('_', '').toUpperCase());
+                expect(
+                  manga.status.name.toUpperCase(),
+                  expected['status']
+                      .toString()
+                      .replaceAll('_', '')
+                      .toUpperCase(),
+                );
               }
               if (expected.containsKey('authors')) {
                 expect(manga.authors, expected['authors']);
@@ -153,7 +167,8 @@ void main() {
               }
             case 'chapters':
               final mangaMap = input['manga'] as Map<String, dynamic>;
-              final blacklist = (input['scanlatorBlacklist'] as List?)
+              final blacklist =
+                  (input['scanlatorBlacklist'] as List?)
                       ?.map((e) => e.toString())
                       .toSet() ??
                   const <String>{};
@@ -171,14 +186,19 @@ void main() {
                 expect(chapters.length, expected['itemCount']);
               }
               if (expected['items'] is List) {
-                final expectedItems = (expected['items'] as List).cast<Map<String, dynamic>>();
+                final expectedItems = (expected['items'] as List)
+                    .cast<Map<String, dynamic>>();
                 for (var i = 0; i < expectedItems.length; i++) {
                   final exp = expectedItems[i];
                   final actual = chapters[i];
                   if (exp.containsKey('url')) expect(actual.url, exp['url']);
                   if (exp.containsKey('name')) expect(actual.name, exp['name']);
-                  if (exp.containsKey('number')) expect(actual.number, exp['number']);
-                  if (exp.containsKey('scanlator')) expect(actual.scanlator, exp['scanlator']);
+                  if (exp.containsKey('number')) {
+                    expect(actual.number, exp['number']);
+                  }
+                  if (exp.containsKey('scanlator')) {
+                    expect(actual.scanlator, exp['scanlator']);
+                  }
                 }
               }
             case 'pages':
@@ -194,13 +214,20 @@ void main() {
                 expect(pages.length, expected['itemCount']);
               }
               if (expected['items'] is List) {
-                final expectedItems = (expected['items'] as List).cast<Map<String, dynamic>>();
+                final expectedItems = (expected['items'] as List)
+                    .cast<Map<String, dynamic>>();
                 for (var i = 0; i < expectedItems.length; i++) {
                   final exp = expectedItems[i];
                   final actual = pages[i];
-                  if (exp.containsKey('index')) expect(actual.index, exp['index']);
-                  if (exp.containsKey('imageUrl')) expect(actual.imageUrl, exp['imageUrl']);
-                  if (exp.containsKey('headers')) expect(actual.headers, exp['headers']);
+                  if (exp.containsKey('index')) {
+                    expect(actual.index, exp['index']);
+                  }
+                  if (exp.containsKey('imageUrl')) {
+                    expect(actual.imageUrl, exp['imageUrl']);
+                  }
+                  if (exp.containsKey('headers')) {
+                    expect(actual.headers, exp['headers']);
+                  }
                 }
               }
             default:
@@ -220,13 +247,16 @@ void _assertMangaPage(PekodexMangasPage page, Map<String, dynamic> expected) {
     expect(page.items.length, expected['itemCount']);
   }
   if (expected['items'] is List) {
-    final expectedItems = (expected['items'] as List).cast<Map<String, dynamic>>();
+    final expectedItems = (expected['items'] as List)
+        .cast<Map<String, dynamic>>();
     for (var i = 0; i < expectedItems.length; i++) {
       final exp = expectedItems[i];
       final actual = page.items[i];
       if (exp.containsKey('url')) expect(actual.url, exp['url']);
       if (exp.containsKey('title')) expect(actual.title, exp['title']);
-      if (exp.containsKey('thumbnailUrl')) expect(actual.thumbnailUrl, exp['thumbnailUrl']);
+      if (exp.containsKey('thumbnailUrl')) {
+        expect(actual.thumbnailUrl, exp['thumbnailUrl']);
+      }
     }
   }
 }

@@ -6,7 +6,8 @@ sealed class PekodexException implements Exception {
   final Object? cause;
 
   @override
-  String toString() => '$runtimeType: $message${cause != null ? ' ($cause)' : ''}';
+  String toString() =>
+      '$runtimeType: $message${cause != null ? ' ($cause)' : ''}';
 }
 
 /// Thrown when a source JSON manifest is malformed, invalid, or missing required fields.

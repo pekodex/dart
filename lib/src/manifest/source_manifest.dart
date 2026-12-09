@@ -24,7 +24,10 @@ class SourceManifest {
     final schemaVersion = (json['schemaVersion'] as num?)?.toInt() ?? 1;
     final id = json['id']?.toString().trim() ?? '';
     final name = json['name']?.toString().trim() ?? '';
-    final baseUrl = (json['baseUrl']?.toString().trim() ?? '').replaceFirst(RegExp(r'/+$'), '');
+    final baseUrl = (json['baseUrl']?.toString().trim() ?? '').replaceFirst(
+      RegExp(r'/+$'),
+      '',
+    );
 
     if (schemaVersion != 1) {
       throw PekodexManifestException(
@@ -33,10 +36,15 @@ class SourceManifest {
       );
     }
     if (id.isEmpty) {
-      throw const PekodexManifestException('Manifest is missing required field "id".');
+      throw const PekodexManifestException(
+        'Manifest is missing required field "id".',
+      );
     }
     if (name.isEmpty) {
-      throw PekodexManifestException('Manifest "$id" is missing required field "name".', sourceId: id);
+      throw PekodexManifestException(
+        'Manifest "$id" is missing required field "name".',
+        sourceId: id,
+      );
     }
     if (baseUrl.isEmpty) {
       throw PekodexManifestException(
@@ -51,7 +59,9 @@ class SourceManifest {
       for (final entry in rawLangMap.entries) {
         final v = entry.value;
         if (v is List) {
-          langMap[entry.key.toString()] = v.map((e) => e.toString()).toList(growable: false);
+          langMap[entry.key.toString()] = v
+              .map((e) => e.toString())
+              .toList(growable: false);
         } else if (v is String) {
           langMap[entry.key.toString()] = [v];
         }
@@ -152,7 +162,9 @@ class SourceManifest {
 
   /// Resolves an app language code (e.g. `pt-BR`) into the site-specific codes.
   List<String> resolveSiteLanguages(String? language) {
-    final target = (language == null || language.isEmpty) ? languages.first : language;
+    final target = (language == null || language.isEmpty)
+        ? languages.first
+        : language;
     if (langMap.containsKey(target)) return langMap[target]!;
     final lower = target.toLowerCase();
     for (final entry in langMap.entries) {
@@ -166,6 +178,7 @@ class HttpConfig {
   const HttpConfig({
     this.headers = const {},
     this.strictJsonContentType = false,
+    this.preferHttp1 = false,
     this.rateLimitPerSecond = 0,
     this.timeoutSeconds = 20,
   });
@@ -180,6 +193,7 @@ class HttpConfig {
     return HttpConfig(
       headers: headers,
       strictJsonContentType: json['strictJsonContentType'] == true,
+      preferHttp1: json['preferHttp1'] == true,
       rateLimitPerSecond: (json['rateLimitPerSecond'] as num?)?.toDouble() ?? 0,
       timeoutSeconds: (json['timeoutSeconds'] as num?)?.toInt() ?? 20,
     );
@@ -187,12 +201,16 @@ class HttpConfig {
 
   final Map<String, String> headers;
   final bool strictJsonContentType;
+  final bool preferHttp1;
   final double rateLimitPerSecond;
   final int timeoutSeconds;
 }
 
 class ImageHeaderRule {
-  const ImageHeaderRule({this.hostSuffixes = const [], this.headers = const {}});
+  const ImageHeaderRule({
+    this.hostSuffixes = const [],
+    this.headers = const {},
+  });
 
   factory ImageHeaderRule.fromJson(Map<String, dynamic> json) {
     final suffixes = <String>[];
@@ -372,7 +390,9 @@ class OperationSpec {
       headers: _stringMap(json['headers']),
       query: _queryMap(json['query']),
       body: json['body'],
-      bodyType: json['bodyType']?.toString() ?? (json['body'] != null ? 'json' : 'none'),
+      bodyType:
+          json['bodyType']?.toString() ??
+          (json['body'] != null ? 'json' : 'none'),
       responseType: json['responseType']?.toString().toLowerCase() ?? 'json',
       root: json['root']?.toString(),
       items: json['items']?.toString(),
@@ -383,7 +403,9 @@ class OperationSpec {
       reverseItems: json['reverseItems'] == true,
       map: map,
       afterFireAndForget: json['afterFireAndForget'] is Map<String, dynamic>
-          ? FireAndForgetSpec.fromJson(json['afterFireAndForget'] as Map<String, dynamic>)
+          ? FireAndForgetSpec.fromJson(
+              json['afterFireAndForget'] as Map<String, dynamic>,
+            )
           : null,
       pagination: json['pagination'] is Map<String, dynamic>
           ? PaginationSpec.fromJson(json['pagination'] as Map<String, dynamic>)
@@ -419,7 +441,8 @@ class OperationSpec {
 Map<String, String> _stringMap(Object? raw) {
   if (raw is! Map) return const {};
   return {
-    for (final entry in raw.entries) entry.key.toString(): entry.value.toString(),
+    for (final entry in raw.entries)
+      entry.key.toString(): entry.value.toString(),
   };
 }
 
@@ -429,7 +452,9 @@ Map<String, Object> _queryMap(Object? raw) {
   for (final entry in raw.entries) {
     final val = entry.value;
     if (val is List) {
-      out[entry.key.toString()] = val.map((e) => e.toString()).toList(growable: false);
+      out[entry.key.toString()] = val
+          .map((e) => e.toString())
+          .toList(growable: false);
     } else if (val != null) {
       out[entry.key.toString()] = val.toString();
     }

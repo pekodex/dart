@@ -11,6 +11,8 @@ export 'src/manifest/manifest_loader.dart';
 export 'src/manifest/manifest_validator.dart';
 export 'src/manifest/source_manifest.dart';
 export 'src/mcp/pekodex_mcp_server.dart';
+export 'src/models/content_rating.dart';
+export 'src/models/manga_demographic.dart';
 export 'src/models/manga_status.dart';
 export 'src/models/pekodex_chapter.dart';
 export 'src/models/pekodex_filter.dart';

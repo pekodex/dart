@@ -32,11 +32,13 @@ class PekodexValidationResult {
   final String? sourceId;
   final List<PekodexValidationIssue> issues;
 
-  List<PekodexValidationIssue> get errors =>
-      issues.where((i) => i.severity == PekodexValidationSeverity.error).toList(growable: false);
+  List<PekodexValidationIssue> get errors => issues
+      .where((i) => i.severity == PekodexValidationSeverity.error)
+      .toList(growable: false);
 
-  List<PekodexValidationIssue> get warnings =>
-      issues.where((i) => i.severity == PekodexValidationSeverity.warning).toList(growable: false);
+  List<PekodexValidationIssue> get warnings => issues
+      .where((i) => i.severity == PekodexValidationSeverity.warning)
+      .toList(growable: false);
 
   bool get isValid => errors.isEmpty;
 }
@@ -47,7 +49,13 @@ final class PekodexManifestValidator {
   const PekodexManifestValidator._();
 
   static final RegExp _idPattern = RegExp(r'^[a-z0-9][a-z0-9._-]*$');
-  static const Set<String> _validMethods = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'};
+  static const Set<String> _validMethods = {
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+  };
   static const Set<String> _validResponseTypes = {'json', 'html'};
   static const Set<String> _validContentWarnings = {'SAFE', 'MIXED', 'NSFW'};
   static const Set<String> _validBodyTypes = {'none', 'json', 'form', 'text'};
@@ -183,7 +191,8 @@ final class PekodexManifestValidator {
         PekodexValidationIssue(
           severity: PekodexValidationSeverity.error,
           path: 'id',
-          message: 'Invalid id "$id". Expected lowercase slug matching ${_idPattern.pattern}.',
+          message:
+              'Invalid id "$id". Expected lowercase slug matching ${_idPattern.pattern}.',
         ),
       );
     }
@@ -203,7 +212,8 @@ final class PekodexManifestValidator {
         PekodexValidationIssue(
           severity: PekodexValidationSeverity.error,
           path: 'baseUrl',
-          message: 'Invalid or missing baseUrl "$baseUrl" (expected http:// or https:// URI).',
+          message:
+              'Invalid or missing baseUrl "$baseUrl" (expected http:// or https:// URI).',
         ),
       );
     }
@@ -240,7 +250,8 @@ final class PekodexManifestValidator {
         PekodexValidationIssue(
           severity: PekodexValidationSeverity.error,
           path: 'contentWarning',
-          message: 'Invalid contentWarning "$cw". Expected one of $_validContentWarnings.',
+          message:
+              'Invalid contentWarning "$cw". Expected one of $_validContentWarnings.',
         ),
       );
     }
@@ -259,7 +270,8 @@ final class PekodexManifestValidator {
         const PekodexValidationIssue(
           severity: PekodexValidationSeverity.error,
           path: 'operations',
-          message: 'Manifest must declare at least one operation in "operations".',
+          message:
+              'Manifest must declare at least one operation in "operations".',
         ),
       );
     } else {
@@ -281,7 +293,8 @@ final class PekodexManifestValidator {
           const PekodexValidationIssue(
             severity: PekodexValidationSeverity.warning,
             path: 'operations',
-            message: 'Manifest defines none of popular/latest/search listing operations.',
+            message:
+                'Manifest defines none of popular/latest/search listing operations.',
           ),
         );
       }
@@ -381,13 +394,15 @@ final class PekodexManifestValidator {
       _checkTemplateBalance(path, '$opPath.path', issues);
     }
 
-    final responseType = (op['responseType']?.toString() ?? 'json').toLowerCase();
+    final responseType = (op['responseType']?.toString() ?? 'json')
+        .toLowerCase();
     if (!_validResponseTypes.contains(responseType)) {
       issues.add(
         PekodexValidationIssue(
           severity: PekodexValidationSeverity.error,
           path: '$opPath.responseType',
-          message: 'Invalid responseType "$responseType" (expected "json" or "html").',
+          message:
+              'Invalid responseType "$responseType" (expected "json" or "html").',
         ),
       );
     }
@@ -424,6 +439,9 @@ final class PekodexManifestValidator {
     }
     if (op['body'] != null) {
       _checkTemplateBalance(op['body'], '$opPath.body', issues);
+    }
+    if (op['items'] != null) {
+      _checkTemplateBalance(op['items'], '$opPath.items', issues);
     }
 
     // Validate `ensure`
@@ -468,7 +486,8 @@ final class PekodexManifestValidator {
     if (op['pagination'] is Map) {
       final pag = op['pagination'] as Map;
       final maxPages = pag['maxPages'];
-      if (maxPages != null && (maxPages is! num || maxPages < 1 || maxPages > 200)) {
+      if (maxPages != null &&
+          (maxPages is! num || maxPages < 1 || maxPages > 200)) {
         issues.add(
           PekodexValidationIssue(
             severity: PekodexValidationSeverity.error,
@@ -563,7 +582,9 @@ final class PekodexManifestValidator {
     final parentRef = child['extends']?.toString().trim();
     if (parentRef == null || parentRef.isEmpty) return child;
     if (!visited.add(parentRef)) {
-      throw PekodexManifestException('Circular "extends" reference detected: $parentRef');
+      throw PekodexManifestException(
+        'Circular "extends" reference detected: $parentRef',
+      );
     }
     if (resolvePreset == null) {
       throw PekodexManifestException(
@@ -572,9 +593,15 @@ final class PekodexManifestValidator {
     }
     final baseRaw = resolvePreset(parentRef);
     if (baseRaw == null) {
-      throw PekodexManifestException('Referenced preset not found: "$parentRef".');
+      throw PekodexManifestException(
+        'Referenced preset not found: "$parentRef".',
+      );
     }
-    final resolvedBase = _resolveInheritanceMap(baseRaw, resolvePreset, visited);
+    final resolvedBase = _resolveInheritanceMap(
+      baseRaw,
+      resolvePreset,
+      visited,
+    );
     final merged = PekodexManifestLoader.deepMerge(resolvedBase, child);
     merged.remove('extends');
     return merged;

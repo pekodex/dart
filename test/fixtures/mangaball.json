@@ -12,9 +12,11 @@
     "headers": {
       "X-Requested-With": "XMLHttpRequest",
       "Accept": "application/json, text/plain, */*",
-      "Referer": "https://mangaball.net/"
+      "Referer": "https://mangaball.net/",
+      "Origin": "https://mangaball.net"
     },
     "strictJsonContentType": true,
+    "preferHttp1": true,
     "rateLimitPerSecond": 4,
     "timeoutSeconds": 20
   },
@@ -225,6 +227,31 @@
         "id": "$.id",
         "title": "$.name",
         "memo.id": "$.id",
+        "authors": {
+          "coalesce": ["$.author[*].name", "$.authors[*].name"]
+        },
+        "genres": "$.tags[*].name",
+        "altTitles": "$.alternateName[*]",
+        "originalLanguage": "$.originalLanguage",
+        "demographic": "$.publicationDemographic",
+        "availableLanguages": "$.availableTranslatedLanguages[*]",
+        "contentRating": {
+          "template": "{{$.is_hentai == true ? 'PORNOGRAPHIC' : ($.is18plus == true ? 'EROTICA' : ($.is18plus == false ? 'SAFE' : ''))}}"
+        },
+        "synopsis": {
+          "path": "$.description[*]",
+          "transforms": [{ "op": "join", "sep": "\n\n" }]
+        },
+        "status": {
+          "path": "$.status",
+          "mapValues": {
+            "ongoing": "ONGOING",
+            "completed": "COMPLETED",
+            "hiatus": "ON_HIATUS",
+            "cancelled": "CANCELLED"
+          },
+          "default": "UNKNOWN"
+        },
         "thumbnailUrl": {
           "coalesce": [
             {
@@ -257,9 +284,17 @@
         "id": "$.id",
         "memo.id": "$.id",
         "title": "$.name",
-        "authors": "$.author[*].name",
+        "authors": {
+          "coalesce": ["$.author[*].name", "$.authors[*].name"]
+        },
         "genres": "$.tags[*].name",
         "altTitles": "$.alternateName[*]",
+        "originalLanguage": "$.originalLanguage",
+        "demographic": "$.publicationDemographic",
+        "availableLanguages": "$.availableTranslatedLanguages[*]",
+        "contentRating": {
+          "template": "{{$.is_hentai == true ? 'PORNOGRAPHIC' : ($.is18plus == true ? 'EROTICA' : ($.is18plus == false ? 'SAFE' : ''))}}"
+        },
         "rating": "$.ratings.rating_average",
         "ratingCount": "$.ratings.total_rating",
         "synopsis": {
@@ -314,7 +349,9 @@
       "map": {
         "url": "$.id",
         "id": "$.id",
-        "chapterNumber": "$.number",
+        "chapterNumber": {
+          "coalesce": ["$.number", "$.chapter_number"]
+        },
         "volume": "$.volume",
         "language": "$.lang",
         "scanlator": "$.group.name",

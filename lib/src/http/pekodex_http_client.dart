@@ -14,6 +14,7 @@ class PekodexHttpRequest {
     this.body,
     this.bodyType = PekodexBodyType.none,
     this.strictJsonContentType = false,
+    this.preferHttp1 = false,
   });
 
   final String method;
@@ -22,6 +23,7 @@ class PekodexHttpRequest {
   final Object? body;
   final PekodexBodyType bodyType;
   final bool strictJsonContentType;
+  final bool preferHttp1;
 }
 
 enum PekodexBodyType { none, json, form, text }
@@ -91,7 +93,10 @@ class DefaultPekodexHttpClient implements PekodexHttpClient {
           headers['Content-Type'] = 'application/json';
         } else {
           req.body = encoded;
-          headers.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');
+          headers.putIfAbsent(
+            'Content-Type',
+            () => 'application/json; charset=utf-8',
+          );
         }
       case PekodexBodyType.form:
         if (request.body is Map) {
@@ -104,7 +109,10 @@ class DefaultPekodexHttpClient implements PekodexHttpClient {
           req.bodyFields = fields;
         } else if (request.body != null) {
           req.body = request.body.toString();
-          headers.putIfAbsent('Content-Type', () => 'application/x-www-form-urlencoded');
+          headers.putIfAbsent(
+            'Content-Type',
+            () => 'application/x-www-form-urlencoded',
+          );
         }
       case PekodexBodyType.text:
         if (request.body != null) {
@@ -127,7 +135,8 @@ class DefaultPekodexHttpClient implements PekodexHttpClient {
 
     final response = await http.Response.fromStream(streamed);
     final lowerHeaders = <String, String>{
-      for (final entry in response.headers.entries) entry.key.toLowerCase(): entry.value,
+      for (final entry in response.headers.entries)
+        entry.key.toLowerCase(): entry.value,
     };
 
     final waf = detectWaf(response.statusCode, lowerHeaders, response.body);
@@ -159,30 +168,39 @@ class DefaultPekodexHttpClient implements PekodexHttpClient {
   }
 
   /// Detects Cloudflare, DDoS-Guard, and Sucuri challenge responses.
-  static String? detectWaf(int statusCode, Map<String, String> lowerHeaders, String body) {
+  static String? detectWaf(
+    int statusCode,
+    Map<String, String> lowerHeaders,
+    String body,
+  ) {
     final server = (lowerHeaders['server'] ?? '').toLowerCase();
     final cfMitigated = (lowerHeaders['cf-mitigated'] ?? '').toLowerCase();
-    final sample = body.length > 8192 ? body.substring(0, 8192).toLowerCase() : body.toLowerCase();
+    final sample = body.length > 8192
+        ? body.substring(0, 8192).toLowerCase()
+        : body.toLowerCase();
 
     if (cfMitigated == 'challenge' ||
         sample.contains('just a moment...') ||
         sample.contains('cf-browser-verification') ||
         sample.contains('challenges.cloudflare.com') ||
-        (server.contains('cloudflare') && (statusCode == 403 || statusCode == 503 || statusCode == 429))) {
+        (server.contains('cloudflare') &&
+            (statusCode == 403 || statusCode == 503 || statusCode == 429))) {
       return 'cloudflare';
     }
     if ((server.contains('ddos-guard') || sample.contains('ddos-guard')) &&
         (statusCode == 403 || statusCode == 503)) {
       return 'ddos-guard';
     }
-    if ((server.contains('sucuri') || sample.contains('sucuri website firewall')) &&
+    if ((server.contains('sucuri') ||
+            sample.contains('sucuri website firewall')) &&
         statusCode == 403) {
       return 'sucuri';
     }
     return null;
   }
 
-  static String _snippet(String body) => body.length > 500 ? '${body.substring(0, 500)}...' : body;
+  static String _snippet(String body) =>
+      body.length > 500 ? '${body.substring(0, 500)}...' : body;
 
   @override
   void close() {

@@ -29,7 +29,8 @@ class PekodexMcpServer {
     StringSink? output,
   }) async {
     final lines =
-        inputLines ?? stdin.transform(utf8.decoder).transform(const LineSplitter());
+        inputLines ??
+        stdin.transform(utf8.decoder).transform(const LineSplitter());
     final out = output ?? stdout;
 
     await for (final rawLine in lines) {
@@ -61,7 +62,9 @@ class PekodexMcpServer {
 
   /// Handles a single JSON-RPC 2.0 MCP message and returns the response map
   /// (or `null` for notifications).
-  Future<Map<String, dynamic>?> handleRequest(Map<String, dynamic> message) async {
+  Future<Map<String, dynamic>?> handleRequest(
+    Map<String, dynamic> message,
+  ) async {
     final method = message['method']?.toString() ?? '';
     final id = message['id'];
     final params = (message['params'] as Map<String, dynamic>?) ?? const {};
@@ -124,7 +127,9 @@ class PekodexMcpServer {
     }
   }
 
-  Future<Map<String, Object?>> _toolInspectSite(Map<String, dynamic> args) async {
+  Future<Map<String, Object?>> _toolInspectSite(
+    Map<String, dynamic> args,
+  ) async {
     final url = args['url']?.toString().trim() ?? '';
     if (url.isEmpty) return _errorContent('Missing required argument "url".');
     final headers = _stringMap(args['headers']);
@@ -136,11 +141,15 @@ class PekodexMcpServer {
     return _textContent(_prettyJson.convert(report.toJson()));
   }
 
-  Future<Map<String, Object?>> _toolProbeSelector(Map<String, dynamic> args) async {
+  Future<Map<String, Object?>> _toolProbeSelector(
+    Map<String, dynamic> args,
+  ) async {
     final url = args['url']?.toString().trim() ?? '';
     final expression = args['expression']?.toString().trim() ?? '';
     if (url.isEmpty || expression.isEmpty) {
-      return _errorContent('Missing required arguments "url" and "expression".');
+      return _errorContent(
+        'Missing required arguments "url" and "expression".',
+      );
     }
     final result = await PekodexSiteProber.probeUrl(
       url: url,
@@ -157,11 +166,15 @@ class PekodexMcpServer {
   Map<String, Object?> _toolValidateManifest(Map<String, dynamic> args) {
     final path = args['path']?.toString().trim();
     final manifestJson = args['manifestJson']?.toString().trim();
-    final presetsDir = args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
+    final presetsDir =
+        args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
 
     final PekodexValidationResult result;
     if (path != null && path.isNotEmpty) {
-      result = PekodexManifestValidator.validateFile(path, presetsDirectory: presetsDir);
+      result = PekodexManifestValidator.validateFile(
+        path,
+        presetsDirectory: presetsDir,
+      );
     } else if (manifestJson != null && manifestJson.isNotEmpty) {
       final decoded = jsonDecode(manifestJson) as Map<String, dynamic>;
       result = PekodexManifestValidator.validateMap(
@@ -176,18 +189,25 @@ class PekodexMcpServer {
       _prettyJson.convert({
         'isValid': result.isValid,
         'sourceId': result.sourceId,
-        'errors': result.errors.map((e) => e.toString()).toList(growable: false),
-        'warnings': result.warnings.map((w) => w.toString()).toList(growable: false),
+        'errors': result.errors
+            .map((e) => e.toString())
+            .toList(growable: false),
+        'warnings': result.warnings
+            .map((w) => w.toString())
+            .toList(growable: false),
       }),
       isError: !result.isValid,
     );
   }
 
-  Future<Map<String, Object?>> _toolTestManifestLive(Map<String, dynamic> args) async {
+  Future<Map<String, Object?>> _toolTestManifestLive(
+    Map<String, dynamic> args,
+  ) async {
     final path = args['path']?.toString().trim();
     final manifestJson = args['manifestJson']?.toString().trim();
     final language = args['language']?.toString().trim();
-    final presetsDir = args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
+    final presetsDir =
+        args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
     final checkImageHead = args['checkImageHead'] != false;
 
     final LiveTestReport report;
@@ -226,11 +246,14 @@ class PekodexMcpServer {
       return _errorContent('Missing required argument "manifestPath".');
     }
     final outputPath = args['outputPath']?.toString().trim();
-    final presetsDir = args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
+    final presetsDir =
+        args['presetsDirectory']?.toString().trim() ?? defaultPresetsDirectory;
 
     final md = PekodexSourceDocGenerator.generateForFile(
       manifestPath,
-      outputPath: (outputPath != null && outputPath.isNotEmpty) ? outputPath : null,
+      outputPath: (outputPath != null && outputPath.isNotEmpty)
+          ? outputPath
+          : null,
       presetsDirectory: presetsDir,
     );
     return _textContent(md);
@@ -260,7 +283,10 @@ class PekodexMcpServer {
     return {for (final e in raw.entries) e.key.toString(): e.value.toString()};
   }
 
-  static Map<String, Object?> _textContent(String text, {bool isError = false}) => {
+  static Map<String, Object?> _textContent(
+    String text, {
+    bool isError = false,
+  }) => {
     'content': [
       {'type': 'text', 'text': text},
     ],
@@ -279,8 +305,14 @@ class PekodexMcpServer {
         'type': 'object',
         'required': ['url'],
         'properties': {
-          'url': {'type': 'string', 'description': 'Target site URL to inspect.'},
-          'headers': {'type': 'object', 'description': 'Optional extra HTTP headers.'},
+          'url': {
+            'type': 'string',
+            'description': 'Target site URL to inspect.',
+          },
+          'headers': {
+            'type': 'object',
+            'description': 'Optional extra HTTP headers.',
+          },
         },
       },
     },
@@ -293,8 +325,15 @@ class PekodexMcpServer {
         'required': ['url', 'expression'],
         'properties': {
           'url': {'type': 'string'},
-          'expression': {'type': 'string', 'description': 'CSS selector or JSONPath expression.'},
-          'responseType': {'type': 'string', 'enum': ['html', 'json'], 'default': 'html'},
+          'expression': {
+            'type': 'string',
+            'description': 'CSS selector or JSONPath expression.',
+          },
+          'responseType': {
+            'type': 'string',
+            'enum': ['html', 'json'],
+            'default': 'html',
+          },
           'method': {'type': 'string', 'default': 'GET'},
           'headers': {'type': 'object'},
           'limit': {'type': 'integer', 'default': 5},
@@ -308,8 +347,14 @@ class PekodexMcpServer {
       'inputSchema': {
         'type': 'object',
         'properties': {
-          'path': {'type': 'string', 'description': 'Path to manifest JSON file.'},
-          'manifestJson': {'type': 'string', 'description': 'Raw manifest JSON string.'},
+          'path': {
+            'type': 'string',
+            'description': 'Path to manifest JSON file.',
+          },
+          'manifestJson': {
+            'type': 'string',
+            'description': 'Raw manifest JSON string.',
+          },
           'presetsDirectory': {'type': 'string', 'default': 'sources/presets'},
         },
       },

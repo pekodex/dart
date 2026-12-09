@@ -28,13 +28,21 @@ final class PekodexTemplateEngine {
   ///
   /// If the entire [template] is a single `{{expr}}` block, returns the raw evaluated
   /// value (which may be a `String`, `num`, `bool`, `List`, `null`, or [PekodexOmit.value]).
-  static Object? render(String template, Map<String, Object?> context, {Object? root}) {
+  static Object? render(
+    String template,
+    Map<String, Object?> context, {
+    Object? root,
+  }) {
     final trimmed = template.trim();
-    final matches = _mustachePattern.allMatches(trimmed).toList(growable: false);
+    final matches = _mustachePattern
+        .allMatches(trimmed)
+        .toList(growable: false);
     if (matches.isEmpty) return template;
 
     // Single full-expression template preserves typed output (including PekodexOmit / null)
-    if (matches.length == 1 && matches.first.start == 0 && matches.first.end == trimmed.length) {
+    if (matches.length == 1 &&
+        matches.first.start == 0 &&
+        matches.first.end == trimmed.length) {
       return evalExpression(matches.first.group(1)!, context, root: root);
     }
 
@@ -52,13 +60,21 @@ final class PekodexTemplateEngine {
   }
 
   /// Evaluates a boolean predicate expression (e.g. `$.pagination.page < $.pagination.total_pages`).
-  static bool evalBool(String expression, Map<String, Object?> context, {Object? root}) {
+  static bool evalBool(
+    String expression,
+    Map<String, Object?> context, {
+    Object? root,
+  }) {
     final val = evalExpression(expression, context, root: root);
     return isTruthy(val);
   }
 
   /// Evaluates a standalone expression (without `{{ }}`).
-  static Object? evalExpression(String expression, Map<String, Object?> context, {Object? root}) {
+  static Object? evalExpression(
+    String expression,
+    Map<String, Object?> context, {
+    Object? root,
+  }) {
     final expr = expression.trim();
     if (expr.isEmpty) return null;
 
@@ -73,14 +89,22 @@ final class PekodexTemplateEngine {
     return value;
   }
 
-  static Object? _evalTernary(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalTernary(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     final qIdx = _findTopLevelChar(expr, '?');
     if (qIdx != -1) {
       final cIdx = _findMatchingColon(expr, qIdx + 1);
       if (cIdx != -1) {
         final cond = _evalOr(expr.substring(0, qIdx).trim(), context, root);
         if (isTruthy(cond)) {
-          return _evalTernary(expr.substring(qIdx + 1, cIdx).trim(), context, root);
+          return _evalTernary(
+            expr.substring(qIdx + 1, cIdx).trim(),
+            context,
+            root,
+          );
         }
         return _evalTernary(expr.substring(cIdx + 1).trim(), context, root);
       }
@@ -88,7 +112,11 @@ final class PekodexTemplateEngine {
     return _evalOr(expr, context, root);
   }
 
-  static Object? _evalOr(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalOr(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     final parts = _splitTopLevelOperator(expr, '||');
     if (parts.length > 1) {
       for (final part in parts) {
@@ -100,7 +128,11 @@ final class PekodexTemplateEngine {
     return _evalAnd(expr, context, root);
   }
 
-  static Object? _evalAnd(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalAnd(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     final parts = _splitTopLevelOperator(expr, '&&');
     if (parts.length > 1) {
       for (final part in parts) {
@@ -112,22 +144,49 @@ final class PekodexTemplateEngine {
     return _evalComparison(expr, context, root);
   }
 
-  static Object? _evalComparison(String expr, Map<String, Object?> context, Object? root) {
-    for (final op in const ['==', '!=', '<=', '>=', '<', '>', ' not in ', ' in ']) {
+  static Object? _evalComparison(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
+    for (final op in const [
+      '==',
+      '!=',
+      '<=',
+      '>=',
+      '<',
+      '>',
+      ' not in ',
+      ' in ',
+    ]) {
       final idx = _findTopLevelSubstring(expr, op);
       if (idx != -1) {
-        final left = _evalAdditive(expr.substring(0, idx).trim(), context, root);
-        final right = _evalAdditive(expr.substring(idx + op.length).trim(), context, root);
+        final left = _evalAdditive(
+          expr.substring(0, idx).trim(),
+          context,
+          root,
+        );
+        final right = _evalAdditive(
+          expr.substring(idx + op.length).trim(),
+          context,
+          root,
+        );
         return _compare(left, right, op.trim());
       }
     }
     return _evalAdditive(expr, context, root);
   }
 
-  static Object? _evalAdditive(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalAdditive(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     final plusParts = _splitTopLevelOperator(expr, '+');
     if (plusParts.length > 1) {
-      final evaluated = [for (final p in plusParts) _evalAdditive(p.trim(), context, root)];
+      final evaluated = [
+        for (final p in plusParts) _evalAdditive(p.trim(), context, root),
+      ];
       final allNums = evaluated.every((v) => v is num);
       if (allNums) {
         num sum = 0;
@@ -140,7 +199,10 @@ final class PekodexTemplateEngine {
     }
     final minusParts = _splitTopLevelOperator(expr, ' - ');
     if (minusParts.length > 1) {
-      final evaluated = [for (final p in minusParts) _evalMultiplicative(p.trim(), context, root)];
+      final evaluated = [
+        for (final p in minusParts)
+          _evalMultiplicative(p.trim(), context, root),
+      ];
       final first = _toNum(evaluated.first);
       if (first != null) {
         num acc = first;
@@ -153,7 +215,11 @@ final class PekodexTemplateEngine {
     return _evalMultiplicative(expr, context, root);
   }
 
-  static Object? _evalMultiplicative(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalMultiplicative(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     final mulParts = _splitTopLevelOperator(expr, ' * ');
     if (mulParts.length > 1) {
       num acc = 1;
@@ -165,19 +231,33 @@ final class PekodexTemplateEngine {
     return _evalUnary(expr, context, root);
   }
 
-  static Object? _evalUnary(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalUnary(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     if (expr.startsWith('!') && !expr.startsWith('!=')) {
       return !isTruthy(_evalUnary(expr.substring(1).trim(), context, root));
     }
     return _evalPrimary(expr, context, root);
   }
 
-  static Object? _evalPrimary(String expr, Map<String, Object?> context, Object? root) {
+  static Object? _evalPrimary(
+    String expr,
+    Map<String, Object?> context,
+    Object? root,
+  ) {
     if (expr.isEmpty) return null;
 
     // Parenthesized expression
-    if (expr.startsWith('(') && expr.endsWith(')') && _isSingleParenGroup(expr)) {
-      return evalExpression(expr.substring(1, expr.length - 1), context, root: root);
+    if (expr.startsWith('(') &&
+        expr.endsWith(')') &&
+        _isSingleParenGroup(expr)) {
+      return evalExpression(
+        expr.substring(1, expr.length - 1),
+        context,
+        root: root,
+      );
     }
 
     // String literal
@@ -259,7 +339,9 @@ final class PekodexTemplateEngine {
       case 'join':
         final sep = args.isNotEmpty ? args.first?.toString() ?? ',' : ',';
         if (value is List) {
-          return value.where((e) => e != null && e.toString().isNotEmpty).join(sep);
+          return value
+              .where((e) => e != null && e.toString().isNotEmpty)
+              .join(sep);
         }
         return value?.toString() ?? '';
       case 'default':
@@ -292,7 +374,9 @@ final class PekodexTemplateEngine {
         final list = args.isNotEmpty ? args[0] : null;
         final sep = args.length > 1 ? args[1]?.toString() ?? ',' : ',';
         if (list is List) {
-          return list.where((e) => e != null && e.toString().isNotEmpty).join(sep);
+          return list
+              .where((e) => e != null && e.toString().isNotEmpty)
+              .join(sep);
         }
         return list?.toString() ?? '';
       case 'contains':
@@ -610,7 +694,8 @@ final class PekodexTemplateEngine {
     return depth == 0;
   }
 
-  static bool _isValidIdentifier(String s) => RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(s);
+  static bool _isValidIdentifier(String s) =>
+      RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(s);
 
   static String _unescapeString(String s) {
     return s

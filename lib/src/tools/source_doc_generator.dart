@@ -18,7 +18,9 @@ final class PekodexSourceDocGenerator {
       ..writeln('- **Base URL:** `${manifest.baseUrl}`');
 
     if (manifest.mirrors.isNotEmpty) {
-      buf.writeln('- **Mirrors:** ${manifest.mirrors.map((m) => '`$m`').join(', ')}');
+      buf.writeln(
+        '- **Mirrors:** ${manifest.mirrors.map((m) => '`$m`').join(', ')}',
+      );
     }
 
     buf
@@ -35,11 +37,15 @@ final class PekodexSourceDocGenerator {
 
     for (final entry in manifest.operations.entries) {
       final op = entry.value;
-      final method = op.delegateTo != null ? 'delegate → `${op.delegateTo}`' : op.method;
+      final method = op.delegateTo != null
+          ? 'delegate → `${op.delegateTo}`'
+          : op.method;
       final respType = op.delegateTo != null ? '-' : op.responseType;
       final pag = op.pagination?.enabled == true
           ? 'auto (max ${op.pagination!.maxPages})'
-          : (op.hasNextPage != null || op.hasNextSelector != null ? 'manual' : '-');
+          : (op.hasNextPage != null || op.hasNextSelector != null
+                ? 'manual'
+                : '-');
       buf.writeln('| `${entry.key}` | $method | `$respType` | $pag |');
     }
 
@@ -49,8 +55,12 @@ final class PekodexSourceDocGenerator {
         ..writeln('## Headers de imagem')
         ..writeln();
       for (final rule in manifest.imageHeaders) {
-        final hosts = rule.hostSuffixes.isEmpty ? '*' : rule.hostSuffixes.join(', ');
-        final hdrs = rule.headers.entries.map((e) => '`${e.key}: ${e.value}`').join(', ');
+        final hosts = rule.hostSuffixes.isEmpty
+            ? '*'
+            : rule.hostSuffixes.join(', ');
+        final hdrs = rule.headers.entries
+            .map((e) => '`${e.key}: ${e.value}`')
+            .join(', ');
         buf.writeln('- **$hosts**: $hdrs');
       }
     }
@@ -70,14 +80,18 @@ final class PekodexSourceDocGenerator {
         ..writeln()
         ..writeln('## Última verificação ao vivo')
         ..writeln()
-        ..writeln('Status geral: **${liveReport.passed ? "PASSOU" : "FALHOU"}**')
+        ..writeln(
+          'Status geral: **${liveReport.passed ? "PASSOU" : "FALHOU"}**',
+        )
         ..writeln()
         ..writeln('| Etapa | Status | Tempo | Resumo |')
         ..writeln('| --- | --- | --- | --- |');
       for (final step in liveReport.steps) {
         final status = step.ok ? 'OK' : 'FAIL';
         final detail = step.ok ? (step.summary ?? '-') : (step.error ?? 'Erro');
-        buf.writeln('| `${step.step}` | $status | ${step.elapsedMs}ms | $detail |');
+        buf.writeln(
+          '| `${step.step}` | $status | ${step.elapsedMs}ms | $detail |',
+        );
       }
     }
 
