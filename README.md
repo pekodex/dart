@@ -1,28 +1,55 @@
-# Pekodex Dart (`dart`)
+# Pekodex Dart (`pekodex`)
 
 Official pure-Dart runtime for the [**Pekodex v1**](https://github.com/pekodex/spec) declarative manga scraping engine — designed for Flutter apps, Dart backends, and CLI tooling.
 
 ## Features
 
 - Pure Dart (`package:pekodex`) with zero Flutter SDK dependency — runs on Android, iOS, macOS, Windows, Linux, and server-side Dart.
-- Full Pekodex v1 parity with [`pekodex/go`](https://github.com/pekodex/go): recursive `extends` preset inheritance, JSONPath, HTML/CSS selectors (`::text`, `::attr(...)`, `::html`), template expressions, transforms, per-host rate limiting, WAF detection, `strictJsonContentType`, automatic chapter pagination, and pluggable `PekodexHttpClient` (e.g. Dio or `package:http`).
-- Includes manifest validator, live tester, site inspector/prober, doc generator, and MCP server utilities.
+- Full Pekodex v1 parity with [`pekodex/go`](https://github.com/pekodex/go): recursive `extends` preset inheritance, JSONPath, HTML/CSS selectors (`::text`, `::attr(...)`, `::html`), template expressions, transforms, per-host rate limiting, WAF detection, `strictJsonContentType`, `preferHttp1`, automatic chapter pagination, and pluggable `PekodexHttpClient` (e.g. Dio or `package:http`).
+- Normalized metadata models including `MangaStatus`, `ContentRating`, `MangaDemographic`, `originalLanguage`, and `availableLanguages`.
+- Includes manifest validator, live tester, site inspector/prober, doc generator, CLI (`peko`), and MCP server utilities.
 
-## Usage
+## Installation
+
+```bash
+dart pub add pekodex
+```
+
+Or add it manually to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  pekodex:
-    git:
-      url: https://github.com/pekodex/dart.git
+  pekodex: ^0.1.0
 ```
+
+## Usage
 
 ```dart
 import 'package:pekodex/pekodex.dart';
 
-final manifest = await PekodexManifestLoader.loadFile('sources/mangaball.json');
-final source = PekodexSource(manifest: manifest, defaultLanguage: 'pt-BR');
-final popular = await source.popular(page: 1);
+Future<void> main() async {
+  final manifest = PekodexManifestLoader.loadFile('sources/mangaball.json');
+  final source = PekodexSource(manifest: manifest, defaultLanguage: 'pt-BR');
+  try {
+    final popular = await source.popular(page: 1);
+    for (final manga in popular.items) {
+      print('${manga.title} -> ${manga.url}');
+    }
+  } finally {
+    source.close();
+  }
+}
+```
+
+See [`example/pekodex_example.dart`](./example/pekodex_example.dart) for a complete runnable example.
+
+## CLI
+
+Activate globally to use the `peko` command-line tool:
+
+```bash
+dart pub global activate pekodex
+peko --help
 ```
 
 ## Testing & Conformance

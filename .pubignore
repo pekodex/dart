@@ -1,0 +1,3 @@
+# Exclude CI and editor files from the published pub.dev archive
+.github/
+.DS_Store
