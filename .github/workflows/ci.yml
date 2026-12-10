@@ -20,6 +20,9 @@ jobs:
           repository: ${{ github.repository_owner }}/spec
           path: spec
 
+      - name: Verify README header/footer
+        run: python3 spec/scripts/sync_readmes.py --check --repo dart --readme dart/README.md
+
       - name: Setup Dart
         uses: dart-lang/setup-dart@v1
 

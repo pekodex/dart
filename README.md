@@ -1,3 +1,4 @@
+<!-- pekodex:header:start -->
 <div align="center">
   <img src="assets/logo.png" alt="Pekodex Dart" width="140" />
 
@@ -19,6 +20,7 @@
     <a href="https://github.com/pekodex/dart"><strong>Dart</strong></a>
   </p>
 </div>
+<!-- pekodex:header:end -->
 
 ## Features
 
@@ -78,6 +80,7 @@ dart analyze
 PEKODEX_SPEC_DIR=../spec dart test --exclude-tags live
 ```
 
+<!-- pekodex:footer:start -->
 ## Ecosystem
 
 | Repository | Description |
@@ -94,3 +97,4 @@ MIT — see [`LICENSE`](./LICENSE).
 <div align="center">
   <sub>Part of the <a href="https://github.com/pekodex"><strong>Pekodex</strong></a> ecosystem · Built for Kiwi Mangá</sub>
 </div>
+<!-- pekodex:footer:end -->
