@@ -1,6 +1,24 @@
-# Pekodex Dart (`pekodex`)
+<div align="center">
+  <img src="assets/logo.png" alt="Pekodex Dart" width="140" />
 
-Official pure-Dart runtime for the [**Pekodex v1**](https://github.com/pekodex/spec) declarative manga scraping engine — designed for Flutter apps, Dart backends, and CLI tooling.
+  <h1>Pekodex Dart</h1>
+
+  <p><strong>Official pure-Dart runtime, CLI, and MCP server for the Pekodex v1 declarative manga scraping engine.</strong></p>
+
+  <p>
+    <a href="https://pub.dev/packages/pekodex"><img src="https://img.shields.io/pub/v/pekodex?style=flat-square&logo=dart&color=0175C2" alt="pub package" /></a>
+    <a href="https://github.com/pekodex/dart/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pekodex/dart/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
+    <a href="https://github.com/pekodex/spec"><img src="https://img.shields.io/badge/Pekodex-v1-2EA44F?style=flat-square" alt="Pekodex v1" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/pekodex/spec">Spec</a> ·
+    <a href="https://github.com/pekodex/sources">Sources</a> ·
+    <a href="https://github.com/pekodex/go">Go</a> ·
+    <a href="https://github.com/pekodex/dart"><strong>Dart</strong></a>
+  </p>
+</div>
 
 ## Features
 
@@ -62,10 +80,17 @@ PEKODEX_SPEC_DIR=../spec dart test --exclude-tags live
 
 ## Ecosystem
 
-- [`pekodex/spec`](https://github.com/pekodex/spec) — JSON Schema & Golden Conformance Suite
-- [`pekodex/sources`](https://github.com/pekodex/sources) — Source manifests & presets
-- [`pekodex/go`](https://github.com/pekodex/go) — Official Go runtime, CLI & MCP server
+| Repository | Description |
+| --- | --- |
+| [`pekodex/spec`](https://github.com/pekodex/spec) | Language-agnostic specification, JSON Schema & Golden Conformance Suite |
+| [`pekodex/sources`](https://github.com/pekodex/sources) | Official catalog of declarative source manifests, presets & AI tooling |
+| [`pekodex/go`](https://github.com/pekodex/go) | Official Go runtime, single-binary `pekodex` CLI & MCP server |
+| [`pekodex/dart`](https://github.com/pekodex/dart) | Official pure-Dart runtime, `peko` CLI & MCP server for Flutter and Dart |
 
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).
+
+<div align="center">
+  <sub>Part of the <a href="https://github.com/pekodex"><strong>Pekodex</strong></a> ecosystem · Built for Kiwi Mangá</sub>
+</div>
