@@ -117,6 +117,12 @@ void main() {
                 'publicationDemographic': 'shounen',
                 'originalLanguage': 'ja',
                 'availableTranslatedLanguages': ['pt-br', 'en', 'es'],
+                'links': {
+                  'al': '118586',
+                  'mal': '126287',
+                  'mu': '165944',
+                  'kt': '56674',
+                },
                 'tags': <Object?>[],
               },
               'relationships': <Object?>[],
@@ -154,6 +160,18 @@ void main() {
       expect(manga.demographic, MangaDemographic.shounen);
       expect(manga.originalLanguage, 'ja');
       expect(manga.availableLanguages, ['pt-br', 'en', 'es']);
+      expect(manga.externalIds, {
+        'al': '118586',
+        'mal': '126287',
+        'mu': '165944',
+        'kt': '56674',
+      });
+      expect(manga.toJson()['externalIds'], {
+        'al': '118586',
+        'mal': '126287',
+        'mu': '165944',
+        'kt': '56674',
+      });
     },
   );
 
@@ -164,5 +182,6 @@ void main() {
     expect(json.containsKey('demographic'), isFalse);
     expect(json.containsKey('originalLanguage'), isFalse);
     expect(json.containsKey('availableLanguages'), isFalse);
+    expect(json.containsKey('externalIds'), isFalse);
   });
 }

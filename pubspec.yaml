@@ -1,6 +1,6 @@
 name: pekodex
 description: Declarative, JSON-driven manga scraping engine and source specifications for the Kiwi Mangá ecosystem.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/pekodex/dart
 issue_tracker: https://github.com/pekodex/dart/issues
 

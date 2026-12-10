@@ -104,8 +104,10 @@ class PekodexSource {
       extra: {'manga': manga.toContextMap()},
     );
 
-    final response = await _executeRequest(op, ctx);
-    final extracted = _extractSingleObject(op, response.body, ctx);
+    final reqUri = _buildUri(op.path, op.query, ctx);
+    final response = await _sendOperationRequest(op, reqUri, ctx);
+    final reqOrigin = _requestOrigin(reqUri);
+    final extracted = _extractSingleObject(op, response.body, ctx, baseUrl: reqOrigin);
     if (extracted == null) {
       throw PekodexExtractionException(
         'Details extraction returned empty result for "${manga.url}".',
@@ -200,10 +202,12 @@ class PekodexSource {
         },
       );
 
-      final response = nextUrl != null
-          ? await _executeRequestToUrl(op, nextUrl, ctx)
-          : await _executeRequest(op, ctx);
-      final rawItems = _extractItemList(op, response.body, ctx);
+      final reqUri = nextUrl != null
+          ? _resolveTargetUri(nextUrl)
+          : _buildUri(op.path, op.query, ctx);
+      final response = await _sendOperationRequest(op, reqUri, ctx);
+      final reqOrigin = _requestOrigin(reqUri);
+      final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
 
       var addedThisPage = 0;
       for (final fields in rawItems) {
@@ -224,7 +228,7 @@ class PekodexSource {
       if (pag == null || !pag.enabled) break;
       if (rawItems.isEmpty || addedThisPage == 0) break;
 
-      final nextLink = _resolveNextPageUrl(op, pag, response.body);
+      final nextLink = _resolveNextPageUrl(op, pag, response.body, baseUrl: reqOrigin);
       if (nextLink != null) {
         if (nextLink.isEmpty || nextLink == nextUrl) break;
         nextUrl = nextLink;
@@ -248,33 +252,93 @@ class PekodexSource {
   }) async {
     final op = _requireOperation('pages');
     final lang = _resolveLanguage(language ?? chapter.language);
-    final ctx = _baseContext(
-      language: lang,
-      preferences: preferences,
-      extra: {'chapter': chapter.toContextMap()},
-    );
 
-    final response = await _executeRequest(op, ctx);
-    final rawItems = _extractItemList(op, response.body, ctx);
+    final pag = op.pagination;
+    final maxPages = (pag != null && pag.enabled)
+        ? pag.maxPages.clamp(1, 200)
+        : 1;
+    var page = pag?.startPage ?? 1;
+    String? nextUrl;
 
+    final visitedRequestUrls = <String>{};
+    final seenImages = <String>{};
     final result = <PekodexPage>[];
-    for (var i = 0; i < rawItems.length; i++) {
-      final imageUrl = rawItems[i]['imageUrl']?.toString().trim() ?? '';
-      if (imageUrl.isEmpty) continue;
-      result.add(
-        PekodexPage(
-          index: i,
-          imageUrl: imageUrl,
-          headers: imageHeadersFor(imageUrl),
-        ),
+    Map<String, Object?>? lastCtx;
+
+    for (var fetched = 0; fetched < maxPages; fetched++) {
+      final offset = (pag != null && pag.pageSize > 0)
+          ? (page - pag.startPage) * pag.pageSize
+          : 0;
+      final ctx = _baseContext(
+        language: lang,
+        preferences: preferences,
+        extra: {
+          'chapter': chapter.toContextMap(),
+          'page': page,
+          'offset': offset,
+          'nextUrl': nextUrl ?? '',
+        },
       );
+      lastCtx = ctx;
+
+      final reqUri = nextUrl != null
+          ? _resolveTargetUri(nextUrl)
+          : _buildUri(op.path, op.query, ctx);
+      final response = await _sendOperationRequest(op, reqUri, ctx);
+      visitedRequestUrls.add(reqUri.toString());
+      final reqOrigin = _requestOrigin(reqUri);
+      final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
+
+      var addedThisPage = 0;
+      for (final fields in rawItems) {
+        final imageUrl = fields['imageUrl']?.toString().trim() ?? '';
+        if (imageUrl.isEmpty || !seenImages.add(imageUrl)) continue;
+        result.add(
+          PekodexPage(
+            index: result.length,
+            imageUrl: imageUrl,
+            headers: imageHeadersFor(imageUrl),
+          ),
+        );
+        addedThisPage++;
+      }
+
+      if (pag == null || !pag.enabled) break;
+      if (rawItems.isEmpty || addedThisPage == 0) break;
+
+      final nextLink = _resolveNextPageUrl(op, pag, response.body, baseUrl: reqOrigin);
+      if (nextLink != null) {
+        if (nextLink.isEmpty ||
+            nextLink == nextUrl ||
+            visitedRequestUrls.contains(nextLink)) {
+          break;
+        }
+        nextUrl = nextLink;
+        page++;
+        continue;
+      }
+
+      final hasNext = _evaluatePaginationHasNext(op, pag, response.body, ctx);
+      if (!hasNext) break;
+      page++;
     }
 
-    if (op.afterFireAndForget != null) {
-      unawaited(_fireAndForget(op.afterFireAndForget!, ctx));
+    final ordered = op.reverseItems
+        ? [
+            for (var i = 0; i < result.length; i++)
+              PekodexPage(
+                index: i,
+                imageUrl: result[result.length - 1 - i].imageUrl,
+                headers: result[result.length - 1 - i].headers,
+              ),
+          ]
+        : result;
+
+    if (op.afterFireAndForget != null && lastCtx != null) {
+      unawaited(_fireAndForget(op.afterFireAndForget!, lastCtx));
     }
 
-    return result;
+    return ordered;
   }
 
   /// Convenience helper to fetch pages directly by [chapterUrl] / chapter ID.
@@ -371,8 +435,10 @@ class PekodexSource {
       },
     );
 
-    final response = await _executeRequest(op, ctx);
-    final rawItems = _extractItemList(op, response.body, ctx);
+    final reqUri = _buildUri(op.path, op.query, ctx);
+    final response = await _sendOperationRequest(op, reqUri, ctx);
+    final reqOrigin = _requestOrigin(reqUri);
+    final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
 
     final mangas = <PekodexManga>[];
     for (final fields in rawItems) {
@@ -444,24 +510,19 @@ class PekodexSource {
     return op;
   }
 
-  Future<PekodexHttpResponse> _executeRequest(
-    OperationSpec op,
-    Map<String, Object?> ctx,
-  ) async {
-    final uri = _buildUri(op.path, op.query, ctx);
-    return _sendOperationRequest(op, uri, ctx);
-  }
-
-  Future<PekodexHttpResponse> _executeRequestToUrl(
-    OperationSpec op,
-    String targetUrl,
-    Map<String, Object?> ctx,
-  ) async {
+  Uri _resolveTargetUri(String targetUrl) {
     final fullUrl =
         targetUrl.startsWith('http://') || targetUrl.startsWith('https://')
         ? targetUrl
         : '${manifest.baseUrl}${targetUrl.startsWith('/') ? '' : '/'}$targetUrl';
-    return _sendOperationRequest(op, Uri.parse(fullUrl), ctx);
+    return Uri.parse(fullUrl);
+  }
+
+  String _requestOrigin(Uri uri) {
+    if (uri.hasScheme && uri.host.isNotEmpty) {
+      return uri.origin;
+    }
+    return manifest.baseUrl;
   }
 
   Future<PekodexHttpResponse> _sendOperationRequest(
@@ -493,8 +554,12 @@ class PekodexSource {
   String? _resolveNextPageUrl(
     OperationSpec op,
     PaginationSpec pag,
-    String responseBody,
-  ) {
+    String responseBody, {
+    String? baseUrl,
+  }) {
+    final effectiveBase = (baseUrl != null && baseUrl.isNotEmpty)
+        ? baseUrl
+        : manifest.baseUrl;
     if (pag.nextUrlSelector != null && pag.nextUrlSelector!.isNotEmpty) {
       final doc = PekodexHtmlExtractor.parseDocument(responseBody);
       final raw = PekodexHtmlExtractor.extractValue(doc, pag.nextUrlSelector!);
@@ -503,7 +568,7 @@ class PekodexSource {
       if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
         return trimmed;
       }
-      return Uri.parse(manifest.baseUrl).resolve(trimmed).toString();
+      return Uri.parse(effectiveBase).resolve(trimmed).toString();
     }
     if (pag.nextUrlPath != null && pag.nextUrlPath!.isNotEmpty) {
       final decoded = _decodeJson(responseBody);
@@ -515,7 +580,7 @@ class PekodexSource {
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
         return raw;
       }
-      return Uri.parse(manifest.baseUrl).resolve(raw).toString();
+      return Uri.parse(effectiveBase).resolve(raw).toString();
     }
     return null;
   }
@@ -663,15 +728,16 @@ class PekodexSource {
   List<Map<String, Object?>> _extractItemList(
     OperationSpec op,
     String responseBody,
-    Map<String, Object?> ctx,
-  ) {
+    Map<String, Object?> ctx, {
+    String? baseUrl,
+  }) {
     if (op.responseType == 'html') {
       final doc = PekodexHtmlExtractor.parseDocument(responseBody);
       final selector = op.items ?? '';
       final elements = PekodexHtmlExtractor.selectElements(doc, selector);
       final out = <Map<String, Object?>>[];
       for (final el in elements) {
-        final mapped = _mapHtmlNode(el, op.map, ctx);
+        final mapped = _mapHtmlNode(el, op.map, ctx, baseUrl: baseUrl);
         if (op.filter != null &&
             !PekodexTemplateEngine.evalBool(op.filter!, {
               ...ctx,
@@ -708,7 +774,7 @@ class PekodexSource {
           continue;
         }
       }
-      out.add(_mapJsonNode(item, op.map, listCtx));
+      out.add(_mapJsonNode(item, op.map, listCtx, baseUrl: baseUrl));
     }
     return out;
   }
@@ -716,15 +782,16 @@ class PekodexSource {
   Map<String, Object?>? _extractSingleObject(
     OperationSpec op,
     String responseBody,
-    Map<String, Object?> ctx,
-  ) {
+    Map<String, Object?> ctx, {
+    String? baseUrl,
+  }) {
     if (op.responseType == 'html') {
       final doc = PekodexHtmlExtractor.parseDocument(responseBody);
       final Object target = (op.root != null && op.root!.isNotEmpty)
           ? (PekodexHtmlExtractor.selectElements(doc, op.root!).firstOrNull ??
                 doc)
           : doc;
-      return _mapHtmlNode(target, op.map, ctx);
+      return _mapHtmlNode(target, op.map, ctx, baseUrl: baseUrl);
     }
 
     final decoded = _decodeJson(responseBody);
@@ -732,14 +799,15 @@ class PekodexSource {
         ? PekodexJsonPath.evaluate(decoded, op.root!)
         : decoded;
     if (rootNode == null) return null;
-    return _mapJsonNode(rootNode, op.map, ctx);
+    return _mapJsonNode(rootNode, op.map, ctx, baseUrl: baseUrl);
   }
 
   Map<String, Object?> _mapJsonNode(
     Object? node,
     Map<String, Object?> mapSpec,
-    Map<String, Object?> ctx,
-  ) {
+    Map<String, Object?> ctx, {
+    String? baseUrl,
+  }) {
     final result = <String, Object?>{};
     final itemCtx = <String, Object?>{
       ...ctx,
@@ -748,7 +816,7 @@ class PekodexSource {
     };
 
     for (final entry in mapSpec.entries) {
-      result[entry.key] = _resolveJsonField(node, entry.value, itemCtx);
+      result[entry.key] = _resolveJsonField(node, entry.value, itemCtx, baseUrl: baseUrl);
     }
     return result;
   }
@@ -756,8 +824,9 @@ class PekodexSource {
   Object? _resolveJsonField(
     Object? node,
     Object? spec,
-    Map<String, Object?> itemCtx,
-  ) {
+    Map<String, Object?> itemCtx, {
+    String? baseUrl,
+  }) {
     if (spec == null) return null;
     if (spec is String) {
       return PekodexJsonPath.evaluate(node, spec);
@@ -767,9 +836,9 @@ class PekodexSource {
     // 1. Coalesce chain
     if (spec['coalesce'] is List) {
       for (final candidate in spec['coalesce'] as List) {
-        final v = _resolveJsonField(node, candidate, itemCtx);
+        final v = _resolveJsonField(node, candidate, itemCtx, baseUrl: baseUrl);
         if (v != null && v.toString().trim().isNotEmpty) {
-          return _applyFieldPostProcessing(v, spec);
+          return _applyFieldPostProcessing(v, spec, baseUrl: baseUrl);
         }
       }
       return spec['default'];
@@ -782,20 +851,21 @@ class PekodexSource {
         itemCtx,
         root: node,
       );
-      return _applyFieldPostProcessing(rendered, spec);
+      return _applyFieldPostProcessing(rendered, spec, baseUrl: baseUrl);
     }
 
     // 3. Path extraction
     final path = spec['path']?.toString();
     final raw = path != null ? PekodexJsonPath.evaluate(node, path) : null;
-    return _applyFieldPostProcessing(raw, spec);
+    return _applyFieldPostProcessing(raw, spec, baseUrl: baseUrl);
   }
 
   Map<String, Object?> _mapHtmlNode(
     Object node,
     Map<String, Object?> mapSpec,
-    Map<String, Object?> ctx,
-  ) {
+    Map<String, Object?> ctx, {
+    String? baseUrl,
+  }) {
     final result = <String, Object?>{};
     final deferredTemplates = <MapEntry<String, Map<String, dynamic>>>[];
 
@@ -805,7 +875,7 @@ class PekodexSource {
         deferredTemplates.add(MapEntry(entry.key, spec));
         continue;
       }
-      result[entry.key] = _resolveHtmlField(node, spec);
+      result[entry.key] = _resolveHtmlField(node, spec, baseUrl: baseUrl);
     }
 
     final itemCtx = <String, Object?>{...ctx, ...result};
@@ -815,12 +885,12 @@ class PekodexSource {
         itemCtx,
         root: result,
       );
-      result[entry.key] = _applyFieldPostProcessing(rendered, entry.value);
+      result[entry.key] = _applyFieldPostProcessing(rendered, entry.value, baseUrl: baseUrl);
     }
     return result;
   }
 
-  Object? _resolveHtmlField(Object node, Object? spec) {
+  Object? _resolveHtmlField(Object node, Object? spec, {String? baseUrl}) {
     if (spec == null) return null;
     if (spec is String) {
       return PekodexHtmlExtractor.extractValue(node, spec);
@@ -829,9 +899,9 @@ class PekodexSource {
 
     if (spec['coalesce'] is List) {
       for (final candidate in spec['coalesce'] as List) {
-        final v = _resolveHtmlField(node, candidate);
+        final v = _resolveHtmlField(node, candidate, baseUrl: baseUrl);
         if (v != null && v.toString().trim().isNotEmpty) {
-          return _applyFieldPostProcessing(v, spec);
+          return _applyFieldPostProcessing(v, spec, baseUrl: baseUrl);
         }
       }
       return spec['default'];
@@ -843,10 +913,17 @@ class PekodexSource {
         ? PekodexHtmlExtractor.extractValues(node, selector)
         : PekodexHtmlExtractor.extractValue(node, selector);
 
-    return _applyFieldPostProcessing(raw, spec);
+    return _applyFieldPostProcessing(raw, spec, baseUrl: baseUrl);
   }
 
-  Object? _applyFieldPostProcessing(Object? value, Map<String, dynamic> spec) {
+  Object? _applyFieldPostProcessing(
+    Object? value,
+    Map<String, dynamic> spec, {
+    String? baseUrl,
+  }) {
+    final effectiveBase = (baseUrl != null && baseUrl.isNotEmpty)
+        ? baseUrl
+        : manifest.baseUrl;
     var current = value;
     if (spec['transforms'] is List) {
       final steps = (spec['transforms'] as List)
@@ -855,7 +932,7 @@ class PekodexSource {
       current = PekodexTransforms.applyAll(
         current,
         steps,
-        baseUrl: manifest.baseUrl,
+        baseUrl: effectiveBase,
       );
     }
     if (spec['mapValues'] is Map) {
@@ -863,7 +940,7 @@ class PekodexSource {
         'op': 'mapValues',
         'values': spec['mapValues'],
         if (spec.containsKey('default')) 'default': spec['default'],
-      }, baseUrl: manifest.baseUrl);
+      }, baseUrl: effectiveBase);
     }
     if (current == null && spec.containsKey('default')) {
       return spec['default'];
@@ -913,11 +990,19 @@ class PekodexSource {
     PekodexManga? fallback,
   }) {
     final memo = <String, Object?>{...?fallback?.memo};
+    final externalIds = <String, String>{...?fallback?.externalIds};
     for (final entry in fields.entries) {
       if (entry.key.startsWith('memo.') && entry.value != null) {
         memo[entry.key.substring(5)] = entry.value;
+      } else if (entry.key.startsWith('externalIds.') && entry.value != null) {
+        final ns = entry.key.substring('externalIds.'.length).trim().toLowerCase();
+        final val = _nonEmptyString(entry.value);
+        if (ns.isNotEmpty && val != null) {
+          externalIds[ns] = val;
+        }
       }
     }
+    externalIds.addAll(_stringMap(fields['externalIds']));
 
     final url = _nonEmptyString(fields['url']) ?? fallback?.url ?? '';
     final id =
@@ -981,6 +1066,7 @@ class PekodexSource {
           : (fallback?.availableLanguages ?? const []),
       rating: rating,
       ratingCount: ratingCount,
+      externalIds: externalIds.isEmpty ? const {} : Map.unmodifiable(externalIds),
       memo: memo,
     );
 
@@ -1065,6 +1151,19 @@ class PekodexSource {
     }
     final s = v.toString().trim();
     return s.isEmpty ? const [] : [s];
+  }
+
+  static Map<String, String> _stringMap(Object? v) {
+    if (v is! Map) return const {};
+    final out = <String, String>{};
+    for (final entry in v.entries) {
+      final key = entry.key.toString().trim().toLowerCase();
+      final val = entry.value?.toString().trim() ?? '';
+      if (key.isNotEmpty && val.isNotEmpty) {
+        out[key] = val;
+      }
+    }
+    return out;
   }
 
   static double? _toDouble(Object? v) {

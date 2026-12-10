@@ -361,6 +361,16 @@ final class PekodexTemplateEngine {
       case 'first':
         if (value is List) return value.isEmpty ? null : value.first;
         return value;
+      case 'regexReplace':
+        if (value == null || args.isEmpty) return value;
+        final pattern = args[0]?.toString() ?? '';
+        if (pattern.isEmpty) return value;
+        final replacement = args.length > 1 ? (args[1]?.toString() ?? '') : '';
+        try {
+          return value.toString().replaceAll(RegExp(pattern), replacement);
+        } on FormatException {
+          return value;
+        }
       case 'json':
         return jsonEncode(value);
       default:

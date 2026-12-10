@@ -1,3 +1,8 @@
+## 0.2.0
+
+- Added `externalIds` (`Map<String, String>`) to `PekodexManga` for cross-source catalog deduplication (extracted from object paths such as `$.attributes.links` or `externalIds.<namespace>` map entries).
+- Added origin-aware URL resolution for multi-mirror sources and improved NovelCool compatibility.
+
 ## 0.1.0
 
 - Initial release of `pekodex`, the official pure-Dart runtime for the Pekodex v1 declarative scraping specification.

@@ -24,6 +24,7 @@ class PekodexManga {
     this.rating,
     this.ratingCount,
     this.sourceUrl,
+    this.externalIds = const {},
     this.memo = const {},
   });
 
@@ -53,6 +54,9 @@ class PekodexManga {
   /// Full web URL for opening the title in a browser.
   final String? sourceUrl;
 
+  /// External catalog/tracker identifiers reported by the source (e.g., `{'al': '105398', 'mal': '121496'}`).
+  final Map<String, String> externalIds;
+
   /// Auxiliary key-value state preserved across operations (e.g., `{'id': '...'}`).
   final Map<String, Object?> memo;
 
@@ -76,6 +80,7 @@ class PekodexManga {
     double? rating,
     int? ratingCount,
     String? sourceUrl,
+    Map<String, String>? externalIds,
     Map<String, Object?>? memo,
   }) {
     return PekodexManga(
@@ -98,6 +103,7 @@ class PekodexManga {
       rating: rating ?? this.rating,
       ratingCount: ratingCount ?? this.ratingCount,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      externalIds: externalIds ?? this.externalIds,
       memo: memo ?? this.memo,
     );
   }
@@ -110,6 +116,7 @@ class PekodexManga {
     'language': language,
     'thumbnailUrl': thumbnailUrl,
     'sourceUrl': sourceUrl,
+    'externalIds': externalIds,
     'memo': memo,
   };
 
@@ -133,6 +140,7 @@ class PekodexManga {
     if (rating != null) 'rating': rating,
     if (ratingCount != null) 'ratingCount': ratingCount,
     if (sourceUrl != null) 'sourceUrl': sourceUrl,
+    if (externalIds.isNotEmpty) 'externalIds': externalIds,
     if (memo.isNotEmpty) 'memo': memo,
   };
 }
