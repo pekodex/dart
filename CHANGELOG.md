@@ -1,3 +1,9 @@
+## 0.3.0
+
+- Added `PekodexCacheHint` manifest parsing (`operations.<op>.cache`) and `RequestMetadata` / `canonicalCacheKey` (`v1|<sourceId>|<operation>|<METHOD>|<normalizedUrl>|<bodyHash>`) generation matching the Pekodex v1 client contract.
+- Added composable `SingleflightPekodexHttpClient` (concurrent read-only request coalescing) and `CachingPekodexHttpClient` (in-memory TTL, stale-while-revalidate, and conditional HTTP 304 ETag/Last-Modified revalidation).
+- Added single-parse HTML/JSON response handling, memoized JSONPath/HTML/template expressions, 8 KB prefix-bounded WAF scanning, incremental chapter pagination stop, mirror failover, and `Retry-After` rate-limit backoff.
+
 ## 0.2.0
 
 - Added `externalIds` (`Map<String, String>`) to `PekodexManga` for cross-source catalog deduplication (extracted from object paths such as `$.attributes.links` or `externalIds.<namespace>` map entries).
