@@ -32,9 +32,10 @@ class _StubHttpClient implements PekodexHttpClient {
 
 void main() {
   test('novelcool manifest filters novels/0-views, resolves multi-subdomain relative URLs, and paginates chapter pages', () async {
+    final sourcesRoot = Platform.environment['PEKODEX_SOURCES_DIR'] ?? '../sources';
     final raw =
         jsonDecode(
-              File('../sources/sources/novelcool.json').readAsStringSync(),
+              File('$sourcesRoot/sources/novelcool.json').readAsStringSync(),
             )
             as Map<String, dynamic>;
     final manifest = SourceManifest.fromJson(raw);

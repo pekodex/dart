@@ -21,11 +21,14 @@ class _CaptureHttpClient implements PekodexHttpClient {
 }
 
 void main() {
+  final sourcesRoot =
+      Platform.environment['PEKODEX_SOURCES_DIR'] ?? '../sources';
+
   test(
     'mangaball manifest enables preferHttp1, Origin header, and maps universal fields',
     () async {
       final jsonText = await File(
-        '../sources/sources/mangaball.json',
+        '$sourcesRoot/sources/mangaball.json',
       ).readAsString();
       final manifest = PekodexManifestLoader.parseString(jsonText);
 
@@ -81,7 +84,7 @@ void main() {
     'mangadex manifest supports dataSaver preference and maps universal fields',
     () async {
       final jsonText = await File(
-        '../sources/sources/mangadex.json',
+        '$sourcesRoot/sources/mangadex.json',
       ).readAsString();
       final manifest = PekodexManifestLoader.parseString(jsonText);
 

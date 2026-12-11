@@ -20,6 +20,12 @@ jobs:
           repository: ${{ github.repository_owner }}/spec
           path: spec
 
+      - name: Checkout sources (manifest parity tests)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/sources
+          path: sources
+
       - name: Verify README header/footer
         run: python3 spec/scripts/sync_readmes.py --check --repo dart --readme dart/README.md
 
@@ -30,6 +36,7 @@ jobs:
         working-directory: dart
         env:
           PEKODEX_SPEC_DIR: ../spec
+          PEKODEX_SOURCES_DIR: ../sources
         run: |
           dart pub get
           dart analyze

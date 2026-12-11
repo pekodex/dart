@@ -53,7 +53,8 @@ class _RecordingObserver extends PekodexObserver {
 void main() {
   group('Cross-language client contract (spec/v1/client_contract.json)', () {
     test('canonicalCacheKey matches spec/v1/client_contract.json vectors', () {
-      final contractFile = File('../spec/v1/client_contract.json');
+      final specRoot = Platform.environment['PEKODEX_SPEC_DIR'] ?? '../spec';
+      final contractFile = File('$specRoot/v1/client_contract.json');
       expect(contractFile.existsSync(), isTrue);
       final contract =
           jsonDecode(contractFile.readAsStringSync()) as Map<String, dynamic>;
