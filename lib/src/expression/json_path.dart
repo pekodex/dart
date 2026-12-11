@@ -17,11 +17,11 @@ final class PekodexJsonPath {
     r"""^\?\(@\.([A-Za-z0-9_\-]+)\s*(==|!=)\s*(?:'([^']*)'|"([^"]*)")\)$""",
   );
 
-  /// Evaluates [path] against [root] and returns either a single value or a `List`
-  /// when a wildcard `[*]` or filter `[?(@.k=='v')]` is present.
-  static Object? evaluate(Object? root, String path) {
-    final trimmed = path.trim();
-    if (trimmed.isEmpty || trimmed == r'$') return root;
+  static final Map<String, _CompiledJsonPath> _pathCache = {};
+
+  static _CompiledJsonPath _compile(String trimmed) {
+    final cached = _pathCache[trimmed];
+    if (cached != null) return cached;
 
     final normalized = trimmed.startsWith(r'$')
         ? trimmed.substring(1)
@@ -59,10 +59,26 @@ final class PekodexJsonPath {
       }
     }
 
-    if (segments.isEmpty) return null;
-    final hasWildcard = segments.any(
-      (s) => s is _WildcardSegment || s is _FilterSegment,
+    final compiled = _CompiledJsonPath(
+      segments: List<_PathSegment>.unmodifiable(segments),
+      hasWildcard: segments.any(
+        (s) => s is _WildcardSegment || s is _FilterSegment,
+      ),
     );
+    _pathCache[trimmed] = compiled;
+    return compiled;
+  }
+
+  /// Evaluates [path] against [root] and returns either a single value or a `List`
+  /// when a wildcard `[*]` or filter `[?(@.k=='v')]` is present.
+  static Object? evaluate(Object? root, String path) {
+    final trimmed = path.trim();
+    if (trimmed.isEmpty || trimmed == r'$') return root;
+
+    final compiled = _compile(trimmed);
+    final segments = compiled.segments;
+    if (segments.isEmpty) return null;
+    final hasWildcard = compiled.hasWildcard;
     var current = <Object?>[root];
 
     for (final segment in segments) {
@@ -116,6 +132,16 @@ final class PekodexJsonPath {
     if (result is List) return result;
     return [result];
   }
+}
+
+final class _CompiledJsonPath {
+  const _CompiledJsonPath({
+    required this.segments,
+    required this.hasWildcard,
+  });
+
+  final List<_PathSegment> segments;
+  final bool hasWildcard;
 }
 
 sealed class _PathSegment {

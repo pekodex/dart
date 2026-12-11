@@ -122,6 +122,7 @@ final class PekodexSiteInspector {
   }) {
     final contentType =
         headers['content-type'] ?? headers['Content-Type'] ?? '';
+    // steward:allow-pekodex.waf-no-full-body-lowercase (theme fingerprinting tool, not WAF detection)
     final lower = body.toLowerCase();
 
     final wafProvider = _detectWaf(statusCode, headers, lower);

@@ -115,15 +115,25 @@ final class PekodexHtmlExtractor {
     return const [];
   }
 
+  static final Map<String, List<String>> _fallbackCache = {};
+  static final Map<String, _ParsedHtmlExpr> _exprCache = {};
+
   static List<String> _splitFallbacks(String expression) {
-    return expression
-        .split('||')
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .toList(growable: false);
+    return _fallbackCache.putIfAbsent(
+      expression,
+      () => expression
+          .split('||')
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .toList(growable: false),
+    );
   }
 
   static _ParsedHtmlExpr _parseExpression(String raw) {
+    return _exprCache.putIfAbsent(raw, () => _parseExpressionUncached(raw));
+  }
+
+  static _ParsedHtmlExpr _parseExpressionUncached(String raw) {
     final expr = raw.trim();
     if (expr.endsWith('::ownText')) {
       return _ParsedHtmlExpr(

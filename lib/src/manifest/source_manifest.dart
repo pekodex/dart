@@ -333,6 +333,41 @@ class PaginationSpec {
   final String? nextUrlPath;
 }
 
+/// Declarative caching hints declared on a manifest operation (`operations.<op>.cache`).
+class PekodexCacheHint {
+  const PekodexCacheHint({
+    this.ttlSeconds,
+    this.staleWhileRevalidateSeconds,
+    this.ephemeralUrls = false,
+    this.readOnly,
+    this.varyBy = const [],
+  });
+
+  factory PekodexCacheHint.fromJson(Map<String, dynamic> json) {
+    final varyBy = <String>[];
+    if (json['varyBy'] is List) {
+      for (final v in json['varyBy'] as List) {
+        final s = v.toString().trim();
+        if (s.isNotEmpty) varyBy.add(s);
+      }
+    }
+    return PekodexCacheHint(
+      ttlSeconds: (json['ttlSeconds'] as num?)?.toInt(),
+      staleWhileRevalidateSeconds:
+          (json['staleWhileRevalidateSeconds'] as num?)?.toInt(),
+      ephemeralUrls: json['ephemeralUrls'] == true,
+      readOnly: json['readOnly'] is bool ? json['readOnly'] as bool : null,
+      varyBy: List<String>.unmodifiable(varyBy),
+    );
+  }
+
+  final int? ttlSeconds;
+  final int? staleWhileRevalidateSeconds;
+  final bool ephemeralUrls;
+  final bool? readOnly;
+  final List<String> varyBy;
+}
+
 class OperationSpec {
   const OperationSpec({
     this.delegateTo,
@@ -355,6 +390,7 @@ class OperationSpec {
     this.map = const {},
     this.afterFireAndForget,
     this.pagination,
+    this.cache,
   });
 
   factory OperationSpec.fromJson(Map<String, dynamic> json) {
@@ -410,6 +446,9 @@ class OperationSpec {
       pagination: json['pagination'] is Map<String, dynamic>
           ? PaginationSpec.fromJson(json['pagination'] as Map<String, dynamic>)
           : null,
+      cache: json['cache'] is Map<String, dynamic>
+          ? PekodexCacheHint.fromJson(json['cache'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -436,6 +475,7 @@ class OperationSpec {
   final Map<String, Object?> map;
   final FireAndForgetSpec? afterFireAndForget;
   final PaginationSpec? pagination;
+  final PekodexCacheHint? cache;
 }
 
 Map<String, String> _stringMap(Object? raw) {

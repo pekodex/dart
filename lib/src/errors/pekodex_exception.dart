@@ -58,3 +58,8 @@ final class PekodexOperationNotSupportedException extends PekodexException {
 final class PekodexExtractionException extends PekodexException {
   const PekodexExtractionException(super.message, {super.cause});
 }
+
+/// Thrown when an outbound request or rate-limit wait is cancelled via [PekodexCancelToken].
+final class PekodexCancelledException extends PekodexException {
+  const PekodexCancelledException([super.message = 'Request cancelled.']);
+}

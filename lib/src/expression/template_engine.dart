@@ -23,6 +23,11 @@ final class PekodexTemplateEngine {
   const PekodexTemplateEngine._();
 
   static final RegExp _mustachePattern = RegExp(r'\{\{(.*?)\}\}');
+  static final RegExp _validIdentPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+  static final Map<String, RegExp> _regexCache = {};
+
+  static RegExp _cachedRegExp(String pattern) =>
+      _regexCache.putIfAbsent(pattern, () => RegExp(pattern));
 
   /// Renders a string containing zero or more `{{...}}` placeholders.
   ///
@@ -367,7 +372,7 @@ final class PekodexTemplateEngine {
         if (pattern.isEmpty) return value;
         final replacement = args.length > 1 ? (args[1]?.toString() ?? '') : '';
         try {
-          return value.toString().replaceAll(RegExp(pattern), replacement);
+          return value.toString().replaceAll(_cachedRegExp(pattern), replacement);
         } on FormatException {
           return value;
         }
@@ -704,8 +709,7 @@ final class PekodexTemplateEngine {
     return depth == 0;
   }
 
-  static bool _isValidIdentifier(String s) =>
-      RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(s);
+  static bool _isValidIdentifier(String s) => _validIdentPattern.hasMatch(s);
 
   static String _unescapeString(String s) {
     return s

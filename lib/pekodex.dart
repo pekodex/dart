@@ -6,6 +6,7 @@ export 'src/expression/json_path.dart';
 export 'src/expression/template_engine.dart';
 export 'src/expression/transforms.dart';
 export 'src/http/pekodex_http_client.dart';
+export 'src/http/pekodex_transport.dart';
 export 'src/http/rate_limiter.dart';
 export 'src/manifest/manifest_loader.dart';
 export 'src/manifest/manifest_validator.dart';

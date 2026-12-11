@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:html/dom.dart' as dom;
 import 'package:pekodex/src/errors/pekodex_exception.dart';
 import 'package:pekodex/src/expression/html_extractor.dart';
 import 'package:pekodex/src/expression/json_path.dart';
@@ -24,6 +25,7 @@ class PekodexSource {
     PekodexHttpClient? httpClient,
     this.defaultLanguage,
     this.defaultPreferences = const {},
+    this.observer,
   }) : _httpClient =
            httpClient ??
            DefaultPekodexHttpClient(
@@ -31,8 +33,10 @@ class PekodexSource {
              rateLimiter: manifest.http.rateLimitPerSecond > 0
                  ? PekodexRateLimiter(
                      requestsPerSecond: manifest.http.rateLimitPerSecond,
+                     onWait: observer?.onRateLimitWait,
                    )
                  : null,
+             observer: observer,
            ),
        _ownsHttpClient = httpClient == null;
 
@@ -41,6 +45,7 @@ class PekodexSource {
   final bool _ownsHttpClient;
   final String? defaultLanguage;
   final Map<String, Object?> defaultPreferences;
+  final PekodexObserver? observer;
 
   String get id => manifest.id;
   String get name => manifest.name;
@@ -53,6 +58,7 @@ class PekodexSource {
     int page = 1,
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) {
     return _runMangaListOperation(
       'popular',
@@ -62,6 +68,7 @@ class PekodexSource {
         language: language,
         preferences: preferences,
       ),
+      cancelToken: cancelToken,
     );
   }
 
@@ -70,6 +77,7 @@ class PekodexSource {
     int page = 1,
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) {
     return _runMangaListOperation(
       'latest',
@@ -79,6 +87,7 @@ class PekodexSource {
         language: language,
         preferences: preferences,
       ),
+      cancelToken: cancelToken,
     );
   }
 
@@ -86,8 +95,14 @@ class PekodexSource {
   Future<PekodexMangasPage> search(
     String query, {
     PekodexSearchOptions options = const PekodexSearchOptions(),
+    PekodexCancelToken? cancelToken,
   }) {
-    return _runMangaListOperation('search', query: query, options: options);
+    return _runMangaListOperation(
+      'search',
+      query: query,
+      options: options,
+      cancelToken: cancelToken,
+    );
   }
 
   /// Fetches full metadata details for [manga].
@@ -95,6 +110,7 @@ class PekodexSource {
     PekodexManga manga, {
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) async {
     final op = _requireOperation('details');
     final lang = _resolveLanguage(language ?? manga.language);
@@ -105,9 +121,22 @@ class PekodexSource {
     );
 
     final reqUri = _buildUri(op.path, op.query, ctx);
-    final response = await _sendOperationRequest(op, reqUri, ctx);
-    final reqOrigin = _requestOrigin(reqUri);
-    final extracted = _extractSingleObject(op, response.body, ctx, baseUrl: reqOrigin);
+    final response = await _sendOperationRequest(
+      op,
+      operationName: 'details',
+      language: lang,
+      uri: reqUri,
+      ctx: ctx,
+      cancelToken: cancelToken,
+    );
+    final reqOrigin = _requestOrigin(response.finalUri);
+    final parsed = _ParsedBody(response.body);
+    final extracted = _extractSingleObject(
+      op,
+      parsed,
+      ctx,
+      baseUrl: reqOrigin,
+    );
     if (extracted == null) {
       throw PekodexExtractionException(
         'Details extraction returned empty result for "${manga.url}".',
@@ -123,6 +152,7 @@ class PekodexSource {
     String? id,
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) {
     return details(
       PekodexManga(
@@ -135,16 +165,26 @@ class PekodexSource {
       ),
       language: language,
       preferences: preferences,
+      cancelToken: cancelToken,
     );
   }
 
   /// Fetches chapters for [manga], automatically running any `ensure` prerequisites
   /// (for example, resolving `manga.memo.id` via `details` if missing).
+  ///
+  /// Supports incremental pagination via [stopWhen] (halts fetching further pages
+  /// as soon as a chapter matches, e.g. an already-known chapter URL), [maxPages]
+  /// (caps pages fetched below the manifest default), and [onPage] (streams each
+  /// page's chapters as soon as they arrive).
   Future<List<PekodexChapter>> chapters(
     PekodexManga manga, {
     String? language,
     Set<String> scanlatorBlacklist = const {},
     Map<String, Object?> preferences = const {},
+    bool Function(PekodexChapter chapter)? stopWhen,
+    int? maxPages,
+    void Function(List<PekodexChapter> pageChapters, int pageIndex)? onPage,
+    PekodexCancelToken? cancelToken,
   }) async {
     final op = _requireOperation('chapters');
     final lang = _resolveLanguage(language ?? manga.language);
@@ -152,6 +192,7 @@ class PekodexSource {
 
     // Run `ensure` steps if required fields are missing
     for (final step in op.ensure) {
+      cancelToken?.throwIfCancelled();
       final checkCtx = _baseContext(
         language: lang,
         preferences: preferences,
@@ -168,6 +209,7 @@ class PekodexSource {
           resolvedManga,
           language: lang,
           preferences: preferences,
+          cancelToken: cancelToken,
         );
       }
     }
@@ -178,16 +220,20 @@ class PekodexSource {
         .toSet();
 
     final pag = op.pagination;
-    final maxPages = (pag != null && pag.enabled)
+    var effectiveMaxPages = (pag != null && pag.enabled)
         ? pag.maxPages.clamp(1, 200)
         : 1;
+    if (maxPages != null && maxPages > 0 && maxPages < effectiveMaxPages) {
+      effectiveMaxPages = maxPages;
+    }
     var page = pag?.startPage ?? 1;
     String? nextUrl;
 
     final result = <PekodexChapter>[];
     final seenUrls = <String>{};
 
-    for (var fetched = 0; fetched < maxPages; fetched++) {
+    for (var fetched = 0; fetched < effectiveMaxPages; fetched++) {
+      cancelToken?.throwIfCancelled();
       final offset = (pag != null && pag.pageSize > 0)
           ? (page - pag.startPage) * pag.pageSize
           : 0;
@@ -205,11 +251,21 @@ class PekodexSource {
       final reqUri = nextUrl != null
           ? _resolveTargetUri(nextUrl)
           : _buildUri(op.path, op.query, ctx);
-      final response = await _sendOperationRequest(op, reqUri, ctx);
-      final reqOrigin = _requestOrigin(reqUri);
-      final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
+      final response = await _sendOperationRequest(
+        op,
+        operationName: 'chapters',
+        language: lang,
+        uri: reqUri,
+        ctx: ctx,
+        cancelToken: cancelToken,
+      );
+      final reqOrigin = _requestOrigin(response.finalUri);
+      final parsed = _ParsedBody(response.body);
+      final rawItems = _extractItemList(op, parsed, ctx, baseUrl: reqOrigin);
 
+      final pageChapters = <PekodexChapter>[];
       var addedThisPage = 0;
+      var stopTriggered = false;
       for (final fields in rawItems) {
         final chapter = _buildChapter(fields, language: lang);
         if (chapter == null) continue;
@@ -221,14 +277,29 @@ class PekodexSource {
             )) {
           continue;
         }
+        if (stopWhen != null && stopWhen(chapter)) {
+          stopTriggered = true;
+          break;
+        }
         result.add(chapter);
+        pageChapters.add(chapter);
         addedThisPage++;
       }
 
+      if (onPage != null && pageChapters.isNotEmpty) {
+        onPage(List.unmodifiable(pageChapters), fetched);
+      }
+
+      if (stopTriggered) break;
       if (pag == null || !pag.enabled) break;
       if (rawItems.isEmpty || addedThisPage == 0) break;
 
-      final nextLink = _resolveNextPageUrl(op, pag, response.body, baseUrl: reqOrigin);
+      final nextLink = _resolveNextPageUrl(
+        op,
+        pag,
+        parsed,
+        baseUrl: reqOrigin,
+      );
       if (nextLink != null) {
         if (nextLink.isEmpty || nextLink == nextUrl) break;
         nextUrl = nextLink;
@@ -236,7 +307,7 @@ class PekodexSource {
         continue;
       }
 
-      final hasNext = _evaluatePaginationHasNext(op, pag, response.body, ctx);
+      final hasNext = _evaluatePaginationHasNext(op, pag, parsed, ctx);
       if (!hasNext) break;
       page++;
     }
@@ -249,6 +320,7 @@ class PekodexSource {
     PekodexChapter chapter, {
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) async {
     final op = _requireOperation('pages');
     final lang = _resolveLanguage(language ?? chapter.language);
@@ -266,6 +338,7 @@ class PekodexSource {
     Map<String, Object?>? lastCtx;
 
     for (var fetched = 0; fetched < maxPages; fetched++) {
+      cancelToken?.throwIfCancelled();
       final offset = (pag != null && pag.pageSize > 0)
           ? (page - pag.startPage) * pag.pageSize
           : 0;
@@ -284,10 +357,18 @@ class PekodexSource {
       final reqUri = nextUrl != null
           ? _resolveTargetUri(nextUrl)
           : _buildUri(op.path, op.query, ctx);
-      final response = await _sendOperationRequest(op, reqUri, ctx);
+      final response = await _sendOperationRequest(
+        op,
+        operationName: 'pages',
+        language: lang,
+        uri: reqUri,
+        ctx: ctx,
+        cancelToken: cancelToken,
+      );
       visitedRequestUrls.add(reqUri.toString());
-      final reqOrigin = _requestOrigin(reqUri);
-      final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
+      final reqOrigin = _requestOrigin(response.finalUri);
+      final parsed = _ParsedBody(response.body);
+      final rawItems = _extractItemList(op, parsed, ctx, baseUrl: reqOrigin);
 
       var addedThisPage = 0;
       for (final fields in rawItems) {
@@ -306,7 +387,12 @@ class PekodexSource {
       if (pag == null || !pag.enabled) break;
       if (rawItems.isEmpty || addedThisPage == 0) break;
 
-      final nextLink = _resolveNextPageUrl(op, pag, response.body, baseUrl: reqOrigin);
+      final nextLink = _resolveNextPageUrl(
+        op,
+        pag,
+        parsed,
+        baseUrl: reqOrigin,
+      );
       if (nextLink != null) {
         if (nextLink.isEmpty ||
             nextLink == nextUrl ||
@@ -318,7 +404,7 @@ class PekodexSource {
         continue;
       }
 
-      final hasNext = _evaluatePaginationHasNext(op, pag, response.body, ctx);
+      final hasNext = _evaluatePaginationHasNext(op, pag, parsed, ctx);
       if (!hasNext) break;
       page++;
     }
@@ -335,7 +421,14 @@ class PekodexSource {
         : result;
 
     if (op.afterFireAndForget != null && lastCtx != null) {
-      unawaited(_fireAndForget(op.afterFireAndForget!, lastCtx));
+      unawaited(
+        _fireAndForget(
+          op.afterFireAndForget!,
+          lastCtx,
+          operationName: 'pages',
+          language: lang,
+        ),
+      );
     }
 
     return ordered;
@@ -346,6 +439,7 @@ class PekodexSource {
     String chapterUrl, {
     String? language,
     Map<String, Object?> preferences = const {},
+    PekodexCancelToken? cancelToken,
   }) {
     return pages(
       PekodexChapter(
@@ -356,6 +450,7 @@ class PekodexSource {
       ),
       language: language,
       preferences: preferences,
+      cancelToken: cancelToken,
     );
   }
 
@@ -408,8 +503,10 @@ class PekodexSource {
     String operationName, {
     required String query,
     required PekodexSearchOptions options,
+    PekodexCancelToken? cancelToken,
   }) async {
     var op = _requireOperation(operationName);
+    final declaredCache = op.cache;
     final extraVars = <String, Object?>{};
 
     // Follow `delegateTo` (e.g., popular -> search with overrideVars)
@@ -436,9 +533,18 @@ class PekodexSource {
     );
 
     final reqUri = _buildUri(op.path, op.query, ctx);
-    final response = await _sendOperationRequest(op, reqUri, ctx);
-    final reqOrigin = _requestOrigin(reqUri);
-    final rawItems = _extractItemList(op, response.body, ctx, baseUrl: reqOrigin);
+    final response = await _sendOperationRequest(
+      op,
+      operationName: operationName,
+      language: lang,
+      uri: reqUri,
+      ctx: ctx,
+      cacheHintOverride: declaredCache ?? op.cache,
+      cancelToken: cancelToken,
+    );
+    final reqOrigin = _requestOrigin(response.finalUri);
+    final parsed = _ParsedBody(response.body);
+    final rawItems = _extractItemList(op, parsed, ctx, baseUrl: reqOrigin);
 
     final mangas = <PekodexManga>[];
     for (final fields in rawItems) {
@@ -448,8 +554,8 @@ class PekodexSource {
       mangas.add(_buildManga(fields, language: lang));
     }
 
-    final hasNext = _evaluateHasNextPage(op, response.body, ctx);
-    final nextCursor = _extractNextCursor(op, response.body);
+    final hasNext = _evaluateHasNextPage(op, parsed, ctx);
+    final nextCursor = _extractNextCursor(op, parsed);
 
     return PekodexMangasPage(
       items: op.reverseItems ? mangas.reversed.toList(growable: false) : mangas,
@@ -525,11 +631,31 @@ class PekodexSource {
     return manifest.baseUrl;
   }
 
+  bool _isOperationReadOnly(OperationSpec op, PekodexCacheHint? cacheHint) {
+    if (cacheHint?.readOnly != null) return cacheHint!.readOnly!;
+    final m = op.method.trim().toUpperCase();
+    return m.isEmpty || m == 'GET' || m == 'HEAD';
+  }
+
+  bool _isFailoverError(Object err) {
+    if (err is PekodexCancelledException) return false;
+    if (err is PekodexWafException) return true;
+    if (err is PekodexHttpException) {
+      final code = err.statusCode;
+      return code == null || code >= 500 || code == 403 || code == 429;
+    }
+    return false;
+  }
+
   Future<PekodexHttpResponse> _sendOperationRequest(
-    OperationSpec op,
-    Uri uri,
-    Map<String, Object?> ctx,
-  ) {
+    OperationSpec op, {
+    required String operationName,
+    required String language,
+    required Uri uri,
+    required Map<String, Object?> ctx,
+    PekodexCacheHint? cacheHintOverride,
+    PekodexCancelToken? cancelToken,
+  }) async {
     final headers = <String, String>{
       ...manifest.http.headers,
       for (final entry in op.headers.entries)
@@ -537,31 +663,91 @@ class PekodexSource {
             PekodexTemplateEngine.render(entry.value, ctx)?.toString() ?? '',
     };
     final renderedBody = _renderBody(op.body, ctx);
+    final effectiveCacheHint = cacheHintOverride ?? op.cache;
+    final bodyType = _parseBodyType(op.bodyType, renderedBody);
+    final readOnly = _isOperationReadOnly(op, effectiveCacheHint);
 
-    return _httpClient.send(
-      PekodexHttpRequest(
-        method: op.method,
-        uri: uri,
-        headers: headers,
-        body: renderedBody,
-        bodyType: _parseBodyType(op.bodyType, renderedBody),
-        strictJsonContentType: manifest.http.strictJsonContentType,
-        preferHttp1: manifest.http.preferHttp1,
-      ),
+    final baseRequest = PekodexHttpRequest(
+      method: op.method,
+      uri: uri,
+      headers: headers,
+      body: renderedBody,
+      bodyType: bodyType,
+      strictJsonContentType: manifest.http.strictJsonContentType,
+      preferHttp1: manifest.http.preferHttp1,
+      sourceId: manifest.id,
+      operation: operationName,
+      language: language,
+      isReadOnly: readOnly,
+      isTelemetry: false,
+      cacheHint: effectiveCacheHint,
+      cancelToken: cancelToken,
     );
+
+    final candidates = _buildMirrorCandidateUris(uri);
+    Object? lastError;
+    StackTrace? lastStack;
+
+    for (var i = 0; i < candidates.length; i++) {
+      cancelToken?.throwIfCancelled();
+      final candidateUri = candidates[i];
+      final req = i == 0
+          ? baseRequest
+          : baseRequest.copyWith(uri: candidateUri);
+      try {
+        return await _httpClient.send(req);
+      } on Object catch (err, st) {
+        lastError = err;
+        lastStack = st;
+        if (i + 1 < candidates.length && _isFailoverError(err)) {
+          observer?.onMirrorSwitch(
+            manifest.id,
+            _requestOrigin(candidateUri),
+            _requestOrigin(candidates[i + 1]),
+            err,
+          );
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    Error.throwWithStackTrace(lastError!, lastStack!);
+  }
+
+  List<Uri> _buildMirrorCandidateUris(Uri primaryUri) {
+    if (manifest.mirrors.isEmpty) return [primaryUri];
+    final primaryBase = manifest.baseUrl;
+    final uriStr = primaryUri.toString();
+    if (primaryBase.isEmpty || !uriStr.startsWith(primaryBase)) {
+      return [primaryUri];
+    }
+    final suffix = uriStr.substring(primaryBase.length);
+    final seen = <String>{uriStr};
+    final out = <Uri>[primaryUri];
+    for (final mirror in manifest.mirrors) {
+      final cleanMirror = mirror.replaceFirst(RegExp(r'/+$'), '');
+      if (cleanMirror.isEmpty) continue;
+      final candidateStr = '$cleanMirror$suffix';
+      if (seen.add(candidateStr)) {
+        final parsed = Uri.tryParse(candidateStr);
+        if (parsed != null) out.add(parsed);
+      }
+    }
+    return out;
   }
 
   String? _resolveNextPageUrl(
     OperationSpec op,
     PaginationSpec pag,
-    String responseBody, {
+    _ParsedBody parsed, {
     String? baseUrl,
   }) {
     final effectiveBase = (baseUrl != null && baseUrl.isNotEmpty)
         ? baseUrl
         : manifest.baseUrl;
     if (pag.nextUrlSelector != null && pag.nextUrlSelector!.isNotEmpty) {
-      final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+      final doc = parsed.htmlDocument();
       final raw = PekodexHtmlExtractor.extractValue(doc, pag.nextUrlSelector!);
       if (raw == null || raw.trim().isEmpty) return '';
       final trimmed = raw.trim();
@@ -571,7 +757,7 @@ class PekodexSource {
       return Uri.parse(effectiveBase).resolve(trimmed).toString();
     }
     if (pag.nextUrlPath != null && pag.nextUrlPath!.isNotEmpty) {
-      final decoded = _decodeJson(responseBody);
+      final decoded = parsed.jsonValue();
       final raw = PekodexJsonPath.evaluate(
         decoded,
         pag.nextUrlPath!,
@@ -588,20 +774,20 @@ class PekodexSource {
   bool _evaluatePaginationHasNext(
     OperationSpec op,
     PaginationSpec pag,
-    String responseBody,
+    _ParsedBody parsed,
     Map<String, Object?> ctx,
   ) {
     final htmlSel = pag.hasNextSelector ?? op.hasNextSelector;
     if (op.responseType == 'html') {
       if (htmlSel != null && htmlSel.isNotEmpty) {
-        final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+        final doc = parsed.htmlDocument();
         return PekodexHtmlExtractor.exists(doc, htmlSel);
       }
       return false;
     }
     final expr = pag.hasNextPage ?? op.hasNextPage;
     if (expr != null && expr.isNotEmpty) {
-      final decoded = _decodeJson(responseBody);
+      final decoded = parsed.jsonValue();
       return PekodexTemplateEngine.evalBool(expr, ctx, root: decoded);
     }
     return false;
@@ -609,8 +795,10 @@ class PekodexSource {
 
   Future<void> _fireAndForget(
     FireAndForgetSpec spec,
-    Map<String, Object?> ctx,
-  ) async {
+    Map<String, Object?> ctx, {
+    required String operationName,
+    required String language,
+  }) async {
     try {
       final uri = _buildUri(spec.path, spec.query, ctx);
       final headers = <String, String>{
@@ -629,6 +817,11 @@ class PekodexSource {
           bodyType: _parseBodyType(spec.bodyType, renderedBody),
           strictJsonContentType: manifest.http.strictJsonContentType,
           preferHttp1: manifest.http.preferHttp1,
+          sourceId: manifest.id,
+          operation: operationName,
+          language: language,
+          isReadOnly: false,
+          isTelemetry: true,
         ),
       );
     } on Object {
@@ -727,12 +920,12 @@ class PekodexSource {
 
   List<Map<String, Object?>> _extractItemList(
     OperationSpec op,
-    String responseBody,
+    _ParsedBody parsed,
     Map<String, Object?> ctx, {
     String? baseUrl,
   }) {
     if (op.responseType == 'html') {
-      final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+      final doc = parsed.htmlDocument();
       final selector = op.items ?? '';
       final elements = PekodexHtmlExtractor.selectElements(doc, selector);
       final out = <Map<String, Object?>>[];
@@ -751,7 +944,7 @@ class PekodexSource {
     }
 
     // JSON response
-    final decoded = _decodeJson(responseBody);
+    final decoded = parsed.jsonValue();
     final listCtx = <String, Object?>{...ctx, 'doc': decoded};
     final itemsExpr = op.items != null && op.items!.contains('{{')
         ? PekodexTemplateEngine.render(
@@ -781,12 +974,12 @@ class PekodexSource {
 
   Map<String, Object?>? _extractSingleObject(
     OperationSpec op,
-    String responseBody,
+    _ParsedBody parsed,
     Map<String, Object?> ctx, {
     String? baseUrl,
   }) {
     if (op.responseType == 'html') {
-      final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+      final doc = parsed.htmlDocument();
       final Object target = (op.root != null && op.root!.isNotEmpty)
           ? (PekodexHtmlExtractor.selectElements(doc, op.root!).firstOrNull ??
                 doc)
@@ -794,7 +987,7 @@ class PekodexSource {
       return _mapHtmlNode(target, op.map, ctx, baseUrl: baseUrl);
     }
 
-    final decoded = _decodeJson(responseBody);
+    final decoded = parsed.jsonValue();
     final rootNode = (op.root != null && op.root!.isNotEmpty)
         ? PekodexJsonPath.evaluate(decoded, op.root!)
         : decoded;
@@ -816,7 +1009,12 @@ class PekodexSource {
     };
 
     for (final entry in mapSpec.entries) {
-      result[entry.key] = _resolveJsonField(node, entry.value, itemCtx, baseUrl: baseUrl);
+      result[entry.key] = _resolveJsonField(
+        node,
+        entry.value,
+        itemCtx,
+        baseUrl: baseUrl,
+      );
     }
     return result;
   }
@@ -885,7 +1083,11 @@ class PekodexSource {
         itemCtx,
         root: result,
       );
-      result[entry.key] = _applyFieldPostProcessing(rendered, entry.value, baseUrl: baseUrl);
+      result[entry.key] = _applyFieldPostProcessing(
+        rendered,
+        entry.value,
+        baseUrl: baseUrl,
+      );
     }
     return result;
   }
@@ -950,19 +1152,19 @@ class PekodexSource {
 
   bool _evaluateHasNextPage(
     OperationSpec op,
-    String responseBody,
+    _ParsedBody parsed,
     Map<String, Object?> ctx,
   ) {
     if (op.responseType == 'html') {
       if (op.hasNextSelector != null && op.hasNextSelector!.isNotEmpty) {
-        final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+        final doc = parsed.htmlDocument();
         return PekodexHtmlExtractor.exists(doc, op.hasNextSelector!);
       }
       return false;
     }
 
     if (op.hasNextPage != null && op.hasNextPage!.isNotEmpty) {
-      final decoded = _decodeJson(responseBody);
+      final decoded = parsed.jsonValue();
       return PekodexTemplateEngine.evalBool(
         op.hasNextPage!,
         ctx,
@@ -972,13 +1174,13 @@ class PekodexSource {
     return false;
   }
 
-  String? _extractNextCursor(OperationSpec op, String responseBody) {
+  String? _extractNextCursor(OperationSpec op, _ParsedBody parsed) {
     if (op.nextCursor == null || op.nextCursor!.isEmpty) return null;
     if (op.responseType == 'html') {
-      final doc = PekodexHtmlExtractor.parseDocument(responseBody);
+      final doc = parsed.htmlDocument();
       return PekodexHtmlExtractor.extractValue(doc, op.nextCursor!);
     }
-    final decoded = _decodeJson(responseBody);
+    final decoded = parsed.jsonValue();
     final val = PekodexJsonPath.evaluate(decoded, op.nextCursor!);
     final str = val?.toString().trim();
     return (str == null || str.isEmpty) ? null : str;
@@ -995,7 +1197,10 @@ class PekodexSource {
       if (entry.key.startsWith('memo.') && entry.value != null) {
         memo[entry.key.substring(5)] = entry.value;
       } else if (entry.key.startsWith('externalIds.') && entry.value != null) {
-        final ns = entry.key.substring('externalIds.'.length).trim().toLowerCase();
+        final ns = entry.key
+            .substring('externalIds.'.length)
+            .trim()
+            .toLowerCase();
         final val = _nonEmptyString(entry.value);
         if (ns.isNotEmpty && val != null) {
           externalIds[ns] = val;
@@ -1066,7 +1271,9 @@ class PekodexSource {
           : (fallback?.availableLanguages ?? const []),
       rating: rating,
       ratingCount: ratingCount,
-      externalIds: externalIds.isEmpty ? const {} : Map.unmodifiable(externalIds),
+      externalIds: externalIds.isEmpty
+          ? const {}
+          : Map.unmodifiable(externalIds),
       memo: memo,
     );
 
@@ -1124,17 +1331,6 @@ class PekodexSource {
     );
   }
 
-  Object? _decodeJson(String body) {
-    try {
-      return jsonDecode(body);
-    } on FormatException catch (e) {
-      throw PekodexExtractionException(
-        'Expected JSON response but failed to decode: ${e.message}',
-        cause: e,
-      );
-    }
-  }
-
   static String? _nonEmptyString(Object? v) {
     if (v == null) return null;
     final s = v.toString().trim();
@@ -1176,5 +1372,34 @@ class PekodexSource {
     if (v == null) return null;
     if (v is num) return v.toInt();
     return int.tryParse(v.toString().trim());
+  }
+}
+
+/// Parses an HTTP response body lazily at most once per response so item
+/// extraction, pagination checks, and cursor extraction share the same AST/DOM.
+final class _ParsedBody {
+  _ParsedBody(this._raw);
+
+  final String _raw;
+  dom.Document? _doc;
+  bool _jsonDecoded = false;
+  Object? _jsonValue;
+
+  dom.Document htmlDocument() {
+    return _doc ??= PekodexHtmlExtractor.parseDocument(_raw);
+  }
+
+  Object? jsonValue() {
+    if (_jsonDecoded) return _jsonValue;
+    try {
+      _jsonValue = jsonDecode(_raw);
+      _jsonDecoded = true;
+      return _jsonValue;
+    } on FormatException catch (e) {
+      throw PekodexExtractionException(
+        'Expected JSON response but failed to decode: ${e.message}',
+        cause: e,
+      );
+    }
   }
 }
