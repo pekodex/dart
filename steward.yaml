@@ -23,7 +23,7 @@ commands:
       fast: true
       severity: gate
     - label: dart test contract & benchmarks
-      run: ["dart", "test", "test/optimization_and_contract_test.dart", "test/performance_benchmark_test.dart"]
+      run: ["dart", "test", "test/optimization_and_contract_test.dart", "test/date_parser_test.dart", "test/performance_benchmark_test.dart"]
       fast: true
       severity: gate
 
@@ -69,3 +69,17 @@ custom_rules:
     paths: ["lib/**/*.dart"]
     require_regex: 'stopWhen'
     guidance: "Support early-stop predicates during chapter pagination."
+
+  - id: pekodex.multilingual-date-parsing-required
+    description: "Every Pekodex client must parse localized/multilingual date strings (EN, PT, ES, FR, DE, IT, RU) in parseDate instead of only ISO-8601."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: '(января|августа|декабря)'
+    guidance: "Implement multilingual month-name and relative-date parsing in parseDate matching spec/v1/client_contract.json dateParsing vectors."
+
+  - id: pekodex.regex-transform-alias-required
+    description: "Every Pekodex client must support both 'regex' and 'regexExtract' transform operation names."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: "case 'regex':"
+    guidance: "Support 'regex' as an alias of 'regexExtract' in PekodexTransforms."
