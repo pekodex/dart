@@ -1,0 +1,71 @@
+project:
+  name: pekodex-dart
+  kind: library
+  description: Official Dart runtime for Pekodex declarative manga source manifests.
+
+profile: standard
+default_severity: off
+
+overrides:
+  dart.analysis-options.out-of-sync:
+    severity: off
+
+targets:
+  dart:
+    path: .
+    runtime: dart
+    artifact: library
+
+commands:
+  dart:
+    - label: dart analyze
+      run: ["dart", "analyze"]
+      fast: true
+      severity: gate
+    - label: dart test contract & benchmarks
+      run: ["dart", "test", "test/optimization_and_contract_test.dart", "test/performance_benchmark_test.dart"]
+      fast: true
+      severity: gate
+
+custom_rules:
+  - id: pekodex.waf-no-full-body-lowercase
+    description: "WAF detection must scan only the first 8192 bytes instead of lowercasing the entire HTTP response body."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    forbid_regex: 'body\.toLowerCase\(\)'
+    guidance: "Slice the response body to at most 8192 chars before lowercasing for WAF detection."
+
+  - id: pekodex.canonical-cache-key-required
+    description: "Every Pekodex client must implement canonicalCacheKey matching spec/v1/client_contract.json."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: 'String canonicalCacheKey\('
+    guidance: "Expose deterministic canonical cache keys on outbound HTTP requests."
+
+  - id: pekodex.cache-hint-required
+    description: "Every Pekodex client must parse and expose manifest operation cache hints."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: 'class PekodexCacheHint'
+    guidance: "Parse operations.<op>.cache from v1 manifests and attach PekodexCacheHint to outbound requests."
+
+  - id: pekodex.singleflight-transport-required
+    description: "Every Pekodex client must provide a composable singleflight HTTP transport wrapper."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: 'class SingleflightPekodexHttpClient'
+    guidance: "Provide a composable Singleflight transport wrapper to coalesce concurrent identical read-only requests."
+
+  - id: pekodex.caching-transport-304-required
+    description: "Every Pekodex client must support conditional HTTP 304 Not Modified revalidation."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: 'If-None-Match'
+    guidance: "Support ETag / If-None-Match conditional requests and 304 Not Modified reuse in the caching transport."
+
+  - id: pekodex.incremental-chapters-required
+    description: "Every Pekodex client must support incremental chapter pagination early-stop (stopWhen)."
+    severity: gate
+    paths: ["lib/**/*.dart"]
+    require_regex: 'stopWhen'
+    guidance: "Support early-stop predicates during chapter pagination."
