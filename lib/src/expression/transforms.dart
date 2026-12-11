@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:pekodex/src/expression/date_parser.dart';
+
 /// Pure, deterministic transformation pipeline applied to extracted values.
 final class PekodexTransforms {
   const PekodexTransforms._();
@@ -40,6 +42,7 @@ final class PekodexTransforms {
         );
         return _mapStringOrList(value, (s) => s.replaceAll(re, to));
 
+      case 'regex':
       case 'regexExtract':
         final pattern = step['pattern']?.toString() ?? '';
         final group = (step['group'] as num?)?.toInt() ?? 1;
@@ -132,7 +135,11 @@ final class PekodexTransforms {
         return match == null ? null : double.tryParse(match.group(0)!);
 
       case 'parseDate':
-        return parseDate(value, tz: step['tz']?.toString() ?? 'UTC');
+        return parseDate(
+          value,
+          tz: step['tz']?.toString() ?? 'UTC',
+          dateOrder: step['dateOrder']?.toString() ?? 'dmy',
+        );
 
       case 'mapValues':
         final rawMap = step['values'] ?? step['map'];
@@ -197,52 +204,15 @@ final class PekodexTransforms {
     return fn(value.toString());
   }
 
-  /// Parses ISO-8601 timestamps, Unix epochs (seconds/ms), and common relative dates
-  /// (e.g., `"2 hours ago"`, `"3 days ago"`).
-  static DateTime? parseDate(Object? raw, {String tz = 'UTC'}) {
-    if (raw == null) return null;
-    if (raw is DateTime) return raw;
-    if (raw is num) {
-      final intVal = raw.toInt();
-      if (intVal <= 0) return null;
-      // Heuristic: > 10^12 is milliseconds, otherwise seconds
-      final ms = intVal > 1000000000000 ? intVal : intVal * 1000;
-      return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
-    }
-
-    final str = raw.toString().trim();
-    if (str.isEmpty) return null;
-
-    // Direct ISO-8601 (append Z for ISO_LOCAL_DATE_TIME when tz == UTC)
-    final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(str);
-    final candidate =
-        (!hasZone && tz.toUpperCase() == 'UTC' && str.contains('T'))
-        ? '${str}Z'
-        : str;
-    final iso = DateTime.tryParse(candidate);
-    if (iso != null) return iso.toUtc();
-
-    // Relative time: "5 minutes ago", "2 hours ago", "3 days ago"
-    final rel = RegExp(
-      r'^(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago$',
-      caseSensitive: false,
-    ).firstMatch(str);
-    if (rel != null) {
-      final amount = int.parse(rel.group(1)!);
-      final unit = rel.group(2)!.toLowerCase();
-      final now = DateTime.now().toUtc();
-      return switch (unit) {
-        'second' => now.subtract(Duration(seconds: amount)),
-        'minute' => now.subtract(Duration(minutes: amount)),
-        'hour' => now.subtract(Duration(hours: amount)),
-        'day' => now.subtract(Duration(days: amount)),
-        'week' => now.subtract(Duration(days: amount * 7)),
-        'month' => now.subtract(Duration(days: amount * 30)),
-        'year' => now.subtract(Duration(days: amount * 365)),
-        _ => null,
-      };
-    }
-
-    return null;
+  /// Parses ISO-8601 timestamps, Unix epochs (seconds/ms), numeric slash/dot
+  /// dates, localized month names (EN, PT, ES, FR, DE, IT, RU), and
+  /// multilingual relative dates.
+  static DateTime? parseDate(
+    Object? raw, {
+    String tz = 'UTC',
+    String dateOrder = 'dmy',
+    DateTime? now,
+  }) {
+    return PekodexDateParser.parse(raw, tz: tz, dateOrder: dateOrder, now: now);
   }
 }

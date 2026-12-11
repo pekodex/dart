@@ -1,6 +1,7 @@
 export 'src/engine/pekodex_registry.dart';
 export 'src/engine/pekodex_source.dart';
 export 'src/errors/pekodex_exception.dart';
+export 'src/expression/date_parser.dart';
 export 'src/expression/html_extractor.dart';
 export 'src/expression/json_path.dart';
 export 'src/expression/template_engine.dart';
