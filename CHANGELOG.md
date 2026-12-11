@@ -1,3 +1,9 @@
+## 0.4.0
+
+- Added universal multilingual date parser (`PekodexDateParser`) backing `PekodexTransforms.parseDate`, supporting ISO-8601, Unix epochs (numeric and string), numeric slash/dot/dash/CJK dates with configurable `dateOrder` (`dmy` / `mdy`), localized month names across English, Portuguese, Spanish, French, German, Italian, and Russian, optional trailing times, and multilingual relative time expressions.
+- Added `regex` transform alias for `regexExtract` so manifests declaring `"op": "regex"` extract capture groups consistently.
+- Added `spec/v1/client_contract.json` `dateParsing` vector tests and Steward client contract rules.
+
 ## 0.3.0
 
 - Added `PekodexCacheHint` manifest parsing (`operations.<op>.cache`) and `RequestMetadata` / `canonicalCacheKey` (`v1|<sourceId>|<operation>|<METHOD>|<normalizedUrl>|<bodyHash>`) generation matching the Pekodex v1 client contract.
